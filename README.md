@@ -29,7 +29,7 @@ Deploy the repository root as a static site. `vercel.json` selects Vercel's **Ot
 - Dataset profiling, quality audits, automatic cleaning, keyword filtering, before/after comparison, and multi-dataset joins
 - Data-derived KPI cards, categorical distribution, column breakdown, and numeric summaries
 - AI Decision Co-Pilot chat is visible while locked until a dataset is uploaded; rule-based insights and optional OpenAI API chat use the active dataset
-- CSV, XLSX, PDF, DOCX, and XML exports
+- Exports & Reports workflow for cleaned, joined, or folder-saved datasets in CSV, XLSX, PDF, DOCX, and XML, with account-scoped recent export history
 - Dark and light themes
 
 PDF, DOCX, and image parsing use browser-loaded third-party libraries; an internet connection is needed the first time those parsers are used. Image OCR runs in the browser and does not upload image contents to DataWeave servers.

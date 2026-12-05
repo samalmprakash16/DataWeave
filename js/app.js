@@ -712,11 +712,89 @@ function renderCopilot(main) {
   window.refreshAiDecisionRoomLock();
 }
 
-function renderExports(main) {
-  const dataset=state.activeDataset;
-  if(!dataset)return renderDashboard(main);
-  main.innerHTML=pageHead("Exports & Reports","Download the active or cleaned dataset")+`<div class="card"><div class="modal-actions"><button class="export-option" data-format="csv"><strong>CSV</strong><br><small>Comma-separated data</small></button><button class="export-option" data-format="xlsx"><strong>XLSX</strong><br><small>Excel workbook</small></button><button class="export-option" data-format="pdf"><strong>PDF Report</strong><br><small>KPI and insight report</small></button><button class="export-option" data-format="docx"><strong>DOCX Report</strong><br><small>Editable analysis document</small></button><button class="export-option" data-format="xml"><strong>XML</strong><br><small>Structured XML data</small></button></div></div>`;
-  document.querySelectorAll("[data-format]").forEach(button=>button.onclick=()=>exportDataset(button.dataset.format));
+function exportHistoryKey(userId){return `dataweave_recent_exports_${userId}`;}
+function getExportableDatasets(){
+  return state.datasets.filter(dataset=>getDatasetKind(dataset)!=="source"||Boolean(dataset.folderId));
+}
+function getRecentExports(){
+  const session=app.auth.getSession();
+  if(!session)return [];
+  const entries=JSON.parse(localStorage.getItem(exportHistoryKey(session.id))||"[]");
+  return Array.isArray(entries)?entries:[];
+}
+function renderRecentExports(){
+  const list=document.getElementById("recent-exports");
+  if(!list)return;
+  const entries=getRecentExports().slice(0,8);
+  if(!entries.length){
+    list.innerHTML=`<div class="export-history-empty">Your completed downloads will appear here.</div>`;
+    return;
+  }
+  const labels={xlsx:"Excel",csv:"CSV",pdf:"PDF Report",docx:"Word",xml:"XML"};
+  list.innerHTML=entries.map(entry=>`<article class="export-history-row"><span class="export-history-format">${escapeHTML((entry.format||"").toUpperCase())}</span><div class="export-history-name"><strong>${escapeHTML(entry.datasetName||"Dataset")}</strong><small>${escapeHTML(entry.folderName||"Unfiled")} · ${(Number(entry.rows)||0).toLocaleString()} rows</small></div><div class="export-history-meta"><strong>${escapeHTML(labels[entry.format]||String(entry.format||"Export"))} · .${escapeHTML(entry.format||"")}</strong><small>${escapeHTML(new Date(entry.createdAt).toLocaleString())}</small></div></article>`).join("");
+}
+function renderExports(main){
+  const exportableDatasets=getExportableDatasets();
+  if(!exportableDatasets.length){
+    main.innerHTML=`<section class="export-empty-state"><span class="export-empty-icon" aria-hidden="true">⇧</span><p class="export-eyebrow">FINAL WORKFLOW STAGE</p><h1>Your exports are waiting</h1><p>Upload a dataset on the Dashboard, complete the cleaning workflow, then save a cleaned dataset or move a dataset into a folder before exporting.</p><button class="btn primary" id="exports-go-dashboard" type="button">Go to Dashboard</button></section>`;
+    document.getElementById("exports-go-dashboard").onclick=()=>renderPage("dashboard");
+    return;
+  }
+  const activeExportable=exportableDatasets.find(dataset=>dataset.id===state.activeDataset?.id)||exportableDatasets[0];
+  const folderName=folderId=>state.workspacePrefs?.folders.find(folder=>folder.id===folderId)?.name||"Unfiled";
+  const availableFolderIds=new Set(exportableDatasets.map(dataset=>dataset.folderId).filter(Boolean));
+  const folders=(state.workspacePrefs?.folders||[]).filter(folder=>availableFolderIds.has(folder.id));
+  const initialFolder=activeExportable.folderId||"unfiled";
+  const folderOptions=`<option value="all">All folders</option>${exportableDatasets.some(dataset=>!dataset.folderId)?`<option value="unfiled" ${initialFolder==="unfiled"?"selected":""}>Unfiled</option>`:""}${folders.map(folder=>`<option value="${escapeHTML(folder.id)}" ${folder.id===initialFolder?"selected":""}>${escapeHTML(folder.name)}</option>`).join("")}`;
+  main.innerHTML=pageHead("Exports & Reports","Prepare cleaned and saved datasets for download")+`
+    <section class="exports-studio">
+      <nav class="export-workflow-strip" aria-label="Data workflow">
+        <span>01 <b>Dashboard Upload</b></span><i aria-hidden="true">›</i><span>02 <b>4-Step Cleaning</b></span><i aria-hidden="true">›</i><span>03 <b>Folders / Vault</b></span><i aria-hidden="true">›</i><span>04 <b>AI Decision Co-Pilot</b></span><i aria-hidden="true">›</i><span class="current">05 <b>Exports &amp; Reports</b></span>
+      </nav>
+      <section class="export-source-panel">
+        <div class="export-section-heading"><div><span class="export-eyebrow">EXPORT SOURCE</span><h2>Choose a dataset</h2><p>Select a cleaned, joined, or folder-saved dataset to export.</p></div><span class="export-source-count">${exportableDatasets.length.toLocaleString()} available</span></div>
+        <div class="export-source-controls">
+          <label><span>Folder</span><select id="export-folder">${folderOptions}</select></label>
+          <label><span>Source dataset</span><select id="export-source"></select></label>
+          <div class="export-source-summary" id="export-source-summary"></div>
+        </div>
+      </section>
+      <section class="export-formats-section" aria-labelledby="export-formats-heading">
+        <header class="export-section-heading"><div><span class="export-eyebrow">DOWNLOAD FORMAT</span><h2 id="export-formats-heading">Export your data</h2><p>Choose the format that fits your next step.</p></div></header>
+        <div class="export-format-grid">
+          <button class="export-format-card" data-format="xlsx" type="button"><span class="export-format-badge">XLSX</span><strong>Excel</strong><small>Spreadsheet workbook</small><b>.xlsx</b></button>
+          <button class="export-format-card" data-format="csv" type="button"><span class="export-format-badge">CSV</span><strong>CSV</strong><small>Universal data table</small><b>.csv</b></button>
+          <button class="export-format-card" data-format="pdf" type="button"><span class="export-format-badge">PDF</span><strong>PDF Report</strong><small>Insights and data preview</small><b>.pdf</b></button>
+          <button class="export-format-card" data-format="docx" type="button"><span class="export-format-badge">DOCX</span><strong>Word</strong><small>Editable report document</small><b>.docx</b></button>
+          <button class="export-format-card" data-format="xml" type="button"><span class="export-format-badge">XML</span><strong>XML</strong><small>Structured data format</small><b>.xml</b></button>
+        </div>
+      </section>
+      <section class="export-recent-panel" aria-labelledby="recent-exports-heading"><header class="export-section-heading"><div><span class="export-eyebrow">DOWNLOAD HISTORY</span><h2 id="recent-exports-heading">Recent Exports</h2><p>Latest exports saved in this browser.</p></div></header><div class="export-history-list" id="recent-exports"></div></section>
+    </section>`;
+  const folderSelect=document.getElementById("export-folder");
+  const sourceSelect=document.getElementById("export-source");
+  const updateSourcePicker=preferredId=>{
+    const folderId=folderSelect.value;
+    const matches=exportableDatasets.filter(dataset=>folderId==="all"||(folderId==="unfiled"?!dataset.folderId:dataset.folderId===folderId));
+    sourceSelect.innerHTML=matches.map(dataset=>`<option value="${escapeHTML(dataset.id)}">${escapeHTML(dataset.name)} · ${escapeHTML(folderName(dataset.folderId))}</option>`).join("")||`<option value="">No export-ready datasets in this folder</option>`;
+    sourceSelect.value=matches.some(dataset=>dataset.id===preferredId)?preferredId:(matches[0]?.id||"");
+    updateSourceSummary();
+  };
+  const updateSourceSummary=()=>{
+    const selected=exportableDatasets.find(dataset=>dataset.id===sourceSelect.value);
+    const summary=document.getElementById("export-source-summary");
+    if(!selected){summary.innerHTML=`<span>No dataset available in this folder.</span>`;return;}
+    summary.innerHTML=`<strong>${escapeHTML(selected.name)}</strong><span>${(selected.rows||[]).length.toLocaleString()} rows · ${(selected.columns||app.ingestion.inferColumns(selected.rows||[])).length.toLocaleString()} columns</span><small>${escapeHTML(folderName(selected.folderId))}</small>`;
+  };
+  folderSelect.onchange=()=>updateSourcePicker();
+  sourceSelect.onchange=updateSourceSummary;
+  updateSourcePicker(activeExportable.id);
+  document.querySelectorAll(".export-format-card").forEach(button=>button.onclick=()=>{
+    const selected=exportableDatasets.find(dataset=>dataset.id===sourceSelect.value);
+    if(!selected){toast("Choose an export-ready dataset first.");return;}
+    exportDataset(button.dataset.format,selected);
+  });
+  renderRecentExports();
 }
 
 function renderSettings(main) {
@@ -792,7 +870,10 @@ function openAccountRemovalApproval(userIds) {
       const removesCurrentSession=Boolean(currentSession&&removedIds.has(currentSession.id));
       const removedEmails=new Set(accountsToRemove.map(user=>String(user.email||"").trim().toLowerCase()));
       if(removedEmails.has(String(localStorage.getItem("dataweave_last_email")||"").trim().toLowerCase()))localStorage.removeItem("dataweave_last_email");
-      accountsToRemove.forEach(user=>localStorage.removeItem(workspacePrefsKey(user.id)));
+      accountsToRemove.forEach(user=>{
+        localStorage.removeItem(workspacePrefsKey(user.id));
+        localStorage.removeItem(exportHistoryKey(user.id));
+      });
       if(removesCurrentSession)app.auth.clearSession();
       closeModal();
       if(removesCurrentSession){
@@ -824,16 +905,35 @@ function openExportModal(){
   document.querySelectorAll("[data-modal-format]").forEach(button=>button.onclick=()=>{exportDataset(button.dataset.modalFormat);closeModal();});
 }
 
-async function exportDataset(format){
-  const dataset=state.activeDataset;if(!dataset)return toast("No active dataset.");
+async function exportDataset(format,dataset=state.activeDataset){
+  if(!dataset)return toast("No active dataset.");
+  const session=app.auth.getSession();
+  if(!session)return toast("Sign in before exporting a dataset.");
   const rows=dataset.rows||[],name=(dataset.name||"dataweave").replace(/[^a-z0-9-_]+/gi,"-");
-  const insights=app.copilot.analyze(rows,app.auth.getSession()?.persona).recommendations;
+  const insights=app.copilot.analyze(rows,session.persona).recommendations;
+  const exporters={
+    csv:()=>app.exporter.exportCSV(rows,name),
+    xml:()=>app.exporter.exportXML(rows,name),
+    xlsx:()=>app.exporter.exportExcel(rows,name),
+    pdf:()=>app.exporter.exportPDF(rows,insights,name),
+    docx:()=>app.exporter.exportDOCX(rows,insights,name)
+  };
+  if(!exporters[format])return toast(`Unsupported export format: ${format}.`);
   try{
-    if(format==="csv")app.exporter.exportCSV(rows,name);
-    if(format==="xml")app.exporter.exportXML(rows,name);
-    if(format==="xlsx")app.exporter.exportExcel(rows,name);
-    if(format==="pdf")app.exporter.exportPDF(rows,insights,name);
-    if(format==="docx")await app.exporter.exportDOCX(rows,insights,name);
+    await exporters[format]();
+    const key=exportHistoryKey(session.id);
+    const savedHistory=JSON.parse(localStorage.getItem(key)||"[]");
+    const history=Array.isArray(savedHistory)?savedHistory:[];
+    const folder=state.workspacePrefs?.folders.find(item=>item.id===dataset.folderId);
+    history.unshift({
+      datasetName:dataset.name||"Dataset",
+      folderName:folder?.name||"Unfiled",
+      format,
+      rows:rows.length,
+      createdAt:new Date().toISOString()
+    });
+    localStorage.setItem(key,JSON.stringify(history.slice(0,8)));
+    renderRecentExports();
     toast(`Preparing ${format.toUpperCase()} export.`);
   }catch(error){toast(error.message);}
 }

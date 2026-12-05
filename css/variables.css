@@ -13,6 +13,9 @@
   --text-muted: #64748B;
   --border: #E5E7EB;
   --shadow: 0 6px 24px rgba(15,23,42,.06);
+  --scrollbar-track: #EEF0F6;
+  --scrollbar-thumb: rgba(108,92,231,.38);
+  --scrollbar-thumb-hover: #6C5CE7;
   --radius: 16px;
   --gap: 16px;
   --sidebar: 224px;
@@ -26,6 +29,9 @@ html[data-theme="light"] {
   --text-muted: #64748B;
   --border: #E5E7EB;
   --shadow: 0 6px 24px rgba(15,23,42,.06);
+  --scrollbar-track: #EEF0F6;
+  --scrollbar-thumb: rgba(108,92,231,.38);
+  --scrollbar-thumb-hover: #6C5CE7;
 }
 html[data-theme="dark"] {
   --bg-main: #0B0D14;
@@ -35,4 +41,7 @@ html[data-theme="dark"] {
   --text-muted: #94A3B8;
   --border: rgba(255,255,255,.08);
   --shadow: 0 18px 50px rgba(0,0,0,.28);
+  --scrollbar-track: #0B0D14;
+  --scrollbar-thumb: #6C5CE7;
+  --scrollbar-thumb-hover: #7C6FF0;
 }
