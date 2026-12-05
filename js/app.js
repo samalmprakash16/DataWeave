@@ -13,6 +13,38 @@ function toast(message) {
 }
 app.toast=toast;
 
+function hasUploadedDataset(){
+  const session=app.auth.getSession();
+  return Boolean(session&&state.datasets.some(dataset=>dataset.userId===session.id));
+}
+window.hasUploadedDataset=hasUploadedDataset;
+function refreshAiDecisionRoomLock(){
+  const locked=!hasUploadedDataset();
+  const banner=document.getElementById("ai-upload-banner");
+  const badge=document.getElementById("ai-lock-badge");
+  const input=document.getElementById("copilot-question");
+  const sendButton=document.getElementById("copilot-send");
+  if(!badge||!input||!sendButton)return !locked;
+  if(banner)banner.hidden=!locked;
+  badge.textContent=locked?"Locked":"Ready";
+  badge.classList.toggle("is-locked",locked);
+  badge.classList.toggle("is-ready",!locked);
+  input.disabled=locked;
+  input.placeholder=locked?"Upload a dataset on Dashboard to unlock prompts":"Ask a question about this data";
+  sendButton.disabled=locked;
+  document.querySelectorAll("[data-ai-prompt]").forEach(button=>{button.disabled=locked;});
+  const dataset=state.activeDataset||state.datasets.find(item=>item.userId===app.auth.getSession()?.id);
+  const recommendations=document.getElementById("copilot-recommendations");
+  const session=app.auth.getSession();
+  if(recommendations){
+    recommendations.innerHTML=dataset
+      ?app.copilot.analyze(dataset.rows||[],session?.persona).recommendations.map((text,index)=>`<article class="recommendation"><i>${index+1}</i><span>${escapeHTML(text)}</span></article>`).join("")
+      :`<p class="muted-copy">Upload a dataset to generate recommendations.</p>`;
+  }
+  return !locked;
+}
+window.refreshAiDecisionRoomLock=refreshAiDecisionRoomLock;
+
 function animatePreview() {
   const counters=[...document.querySelectorAll("[data-preview-counter]")].map(node=>({
     node,
@@ -155,6 +187,7 @@ async function enterWorkspace(user) {
   }
   state.activeDataset=state.datasets[0]||null;
   renderSidebarFolders();
+  window.refreshAiDecisionRoomLock();
   renderPage("dashboard");
 }
 
@@ -194,6 +227,7 @@ async function uploadFiles(files){
     if(!uploaded.length){toast("No supported files were imported.");return;}
     state.datasets=await app.storage.getAllForUser(session.id);
     state.activeDataset=uploaded[uploaded.length-1];
+    window.refreshAiDecisionRoomLock();
     if(state.importMode==="join"){
       state.joinDatasetIds=uploaded.map(dataset=>dataset.id);
       renderPage("etl");
@@ -259,7 +293,6 @@ async function renderPage(page) {
   if(page==="vault")await renderVault(main);
   if(page==="etl")renderETL(main);
   if(page==="copilot")renderCopilot(main);
-  if(page==="crm")renderCRM(main);
   if(page==="exports")renderExports(main);
   if(page==="settings")renderSettings(main);
   main.className="page-enter";
@@ -298,12 +331,15 @@ function renderDashboard(main){
   if(!state.activeDataset&&state.datasets.length)state.activeDataset=state.datasets[0];
   if(!state.datasets.length||!state.activeDataset){
     main.innerHTML=`<section class="empty-workspace" aria-label="Empty data workspace">
-      <div class="import-mode" role="group" aria-label="Import mode">
-        <button type="button" class="${state.importMode==="single"?"active":""}" data-import-mode="single" aria-pressed="${state.importMode==="single"}">1 Dataset</button>
-        <button type="button" class="${state.importMode==="join"?"active":""}" data-import-mode="join" aria-pressed="${state.importMode==="join"}">2+ Datasets Join</button>
+      <div class="empty-upload-card">
+        <div class="import-mode" role="group" aria-label="Import mode">
+          <button type="button" class="${state.importMode==="single"?"active":""}" data-import-mode="single" aria-pressed="${state.importMode==="single"}">1 Dataset</button>
+          <button type="button" class="${state.importMode==="join"?"active":""}" data-import-mode="join" aria-pressed="${state.importMode==="join"}">2+ Datasets Join</button>
+        </div>
+        <button class="empty-upload-button" id="empty-upload-button" type="button"><span class="upload-plus" aria-hidden="true">+</span><span>Upload Dataset</span></button>
+        <p class="upload-formats-caption">CSV · XLSX · PDF · DOCX · XML · screenshots &amp; photos</p>
+        <input id="dashboard-upload-input" type="file" accept=".csv,.xlsx,.xls,.pdf,.docx,.xml,image/*" ${state.importMode==="join"?"multiple":""} hidden>
       </div>
-      <button class="empty-upload-button" id="empty-upload-button" type="button"><span aria-hidden="true">+</span> Upload</button>
-      <input id="dashboard-upload-input" type="file" accept=".csv,.xlsx,.xls,.pdf,.docx,.xml,image/*" ${state.importMode==="join"?"multiple":""} hidden>
     </section>`;
     main.querySelectorAll("[data-import-mode]").forEach(button=>button.onclick=()=>{
       state.importMode=button.dataset.importMode;
@@ -378,226 +414,302 @@ async function refreshDatasets() {
   if(!state.activeDataset||!state.datasets.some(item=>item.id===state.activeDataset.id))state.activeDataset=state.datasets[0]||null;
 }
 
+function getDatasetKind(dataset){
+  if(dataset.kind==="joined"||dataset.originalName==="joined-dataset.csv")return "joined";
+  if(dataset.kind==="cleaned"||/-cleaned(?:\.[^.]+)?$/i.test(dataset.originalName||"")||/\s-\sCleaned$/i.test(dataset.name||""))return "cleaned";
+  return "source";
+}
+
 async function renderVault(main) {
   await refreshDatasets();
   const activeFolder=state.workspacePrefs?.folders.find(folder=>folder.id===state.folderFilterId);
-  main.innerHTML=pageHead("Data Storage Vault",activeFolder?`Folder: ${escapeHTML(activeFolder.name)}`:"All datasets stored locally in your browser")+`
-    <label class="upload-zone" id="vault-upload" style="min-height:145px"><input type="file" accept=".csv,.xlsx,.xls,.pdf,.docx,.xml,image/*" multiple><div><h3>Upload new datasets</h3><p>CSV, XLSX, PDF, DOCX, XML, and screenshots / photos</p></div></label>
-    <div class="vault-toolbar" style="margin-top:16px"><input id="vault-search" type="search" placeholder="Search datasets" style="flex:1"><select id="vault-sort"><option value="latest">Latest</option><option value="name">Name</option><option value="size">Size</option></select></div>
-    <div class="tabs" id="vault-tabs"><button class="tab active" data-category="All">All Datasets</button><button class="tab" data-category="Raw">Raw</button><button class="tab" data-category="Unstructured">Unstructured</button><button class="tab" data-category="Structured">Structured / Cleaned</button></div>
-    <div class="dataset-grid" id="dataset-grid"></div>`;
+  const totalStorage=state.datasets.reduce((total,dataset)=>total+(Number(dataset.size)||0),0);
+  main.innerHTML=`<section class="storage-vault">
+    <header class="vault-header">
+      <div class="vault-heading"><h1>Data Storage Vault</h1><p>Manage your locally stored datasets and folders.</p></div>
+      <div class="vault-stats" aria-label="Vault summary">
+        <article class="vault-stat"><small>Stored Datasets</small><strong>${state.datasets.length.toLocaleString()}</strong></article>
+        <article class="vault-stat"><small>Total Storage</small><strong>${formatBytes(totalStorage)}</strong></article>
+        <article class="vault-stat"><small>Active Folder</small><strong title="${escapeHTML(activeFolder?.name||"All folders")}">${escapeHTML(activeFolder?.name||"All folders")}</strong></article>
+      </div>
+    </header>
+    <section class="vault-toolbar" aria-label="Dataset filters">
+      <label class="vault-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="vault-search" type="search" placeholder="Search datasets" aria-label="Search datasets"></label>
+      <div class="vault-filter-pills" id="vault-filters" role="group" aria-label="Dataset category">
+        <button type="button" class="active" data-kind="all" aria-pressed="true">All</button>
+        <button type="button" data-kind="cleaned" aria-pressed="false">Cleaned</button>
+        <button type="button" data-kind="joined" aria-pressed="false">Joined</button>
+      </div>
+      <select id="vault-sort" class="vault-sort" aria-label="Sort datasets"><option value="latest">Latest</option><option value="name">Name</option><option value="largest">Largest</option></select>
+    </section>
+    <div class="vault-grid" id="vault-grid"></div>
+  </section>`;
 
-  let category="All";
+  let activeKind="all";
   function renderCards(){
-    const query=document.getElementById("vault-search").value.toLowerCase();
-    let items=state.datasets.filter(item=>(category==="All"||item.category===category)&&item.name.toLowerCase().includes(query)&&(!state.folderFilterId||item.folderId===state.folderFilterId));
+    const query=document.getElementById("vault-search").value.trim().toLowerCase();
+    const items=state.datasets.filter(item=>{
+      const matchesKind=activeKind==="all"||getDatasetKind(item)===activeKind;
+      const matchesFolder=!state.folderFilterId||item.folderId===state.folderFilterId;
+      const matchesQuery=`${item.name||""} ${item.originalName||""}`.toLowerCase().includes(query);
+      return matchesKind&&matchesFolder&&matchesQuery;
+    });
     const sort=document.getElementById("vault-sort").value;
-    items.sort((a,b)=>sort==="name"?a.name.localeCompare(b.name):sort==="size"?b.size-a.size:String(b.createdAt).localeCompare(String(a.createdAt)));
-    document.getElementById("dataset-grid").innerHTML=items.length?items.map(item=>`<article class="dataset-card"><small class="meta">${escapeHTML(item.category)} · ${new Date(item.createdAt).toLocaleDateString()}</small><h3>${escapeHTML(item.name)}</h3><div class="meta">${(item.rows||[]).length} rows · ${(item.columns||[]).length} columns · ${formatBytes(item.size||0)}</div><div class="dataset-actions"><button data-action="visualize" data-id="${escapeHTML(item.id)}">Visualize</button><button data-action="etl" data-id="${escapeHTML(item.id)}">Open in ETL</button><button data-action="rename" data-id="${escapeHTML(item.id)}">Rename</button><button data-action="delete" data-id="${escapeHTML(item.id)}">Delete</button><select class="folder-select" data-folder-select="${escapeHTML(item.id)}" aria-label="Move ${escapeHTML(item.name)} to folder">${folderOptions(item.folderId||"")}</select><button data-action="move-folder" data-id="${escapeHTML(item.id)}">Move to folder</button></div></article>`).join(""):`<div class="card">No datasets match this filter.</div>`;
+    items.sort((a,b)=>sort==="name"?String(a.name).localeCompare(String(b.name)):sort==="largest"?(Number(b.size)||0)-(Number(a.size)||0):String(b.createdAt).localeCompare(String(a.createdAt)));
+    const grid=document.getElementById("vault-grid");
+    if(!items.length){
+      const emptyTitle=state.datasets.length?"No datasets match these filters":"Your vault is ready";
+      const emptyCopy=state.datasets.length?"Try a different search, category, or folder.":"Upload a dataset from the Dashboard to see it here.";
+      grid.innerHTML=`<section class="vault-empty"><span class="vault-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20M8 7h8M8 10h8"/></svg></span><h2>${emptyTitle}</h2><p>${emptyCopy}</p><button class="btn primary vault-dashboard-button" id="vault-go-dashboard" type="button">Go to Dashboard</button></section>`;
+      document.getElementById("vault-go-dashboard").onclick=()=>renderPage("dashboard");
+      return;
+    }
+    grid.innerHTML=items.map(item=>{
+      const folder=state.workspacePrefs?.folders.find(entry=>entry.id===item.folderId);
+      const kind=getDatasetKind(item);
+      const kindLabel=kind==="source"?"Dataset":kind==="cleaned"?"Cleaned":"Joined";
+      return `<article class="vault-dataset-card">
+        <header class="vault-dataset-heading"><div><span class="vault-kind-tag ${kind}">${kindLabel}</span><h2 title="${escapeHTML(item.name)}">${escapeHTML(item.name)}</h2></div><span class="vault-folder-tag" title="${escapeHTML(folder?.name||"Unfiled")}">${escapeHTML(folder?.name||"Unfiled")}</span></header>
+        <div class="vault-dataset-meta"><span>${(item.rows||[]).length.toLocaleString()} rows <i>×</i> ${(item.columns||[]).length.toLocaleString()} columns</span><span>${formatBytes(Number(item.size)||0)}</span></div>
+        <div class="vault-card-actions"><button class="vault-load-button" data-action="load" data-id="${escapeHTML(item.id)}" type="button">Load</button><button data-action="move-folder" data-id="${escapeHTML(item.id)}" type="button">Move to Folder</button><button class="vault-delete-button" data-action="delete" data-id="${escapeHTML(item.id)}" type="button">Delete</button></div>
+      </article>`;
+    }).join("");
   }
-  document.querySelectorAll("#vault-tabs .tab").forEach(tab=>tab.onclick=()=>{document.querySelectorAll("#vault-tabs .tab").forEach(item=>item.classList.remove("active"));tab.classList.add("active");category=tab.dataset.category;renderCards();});
+  document.querySelectorAll("#vault-filters button").forEach(button=>button.onclick=()=>{
+    activeKind=button.dataset.kind;
+    document.querySelectorAll("#vault-filters button").forEach(filter=>{
+      const selected=filter===button;
+      filter.classList.toggle("active",selected);
+      filter.setAttribute("aria-pressed",String(selected));
+    });
+    renderCards();
+  });
   document.getElementById("vault-search").oninput=renderCards;
   document.getElementById("vault-sort").onchange=renderCards;
   renderCards();
 
-  document.getElementById("dataset-grid").onclick=async event=>{
+  document.getElementById("vault-grid").onclick=async event=>{
     const button=event.target.closest("button[data-action]");
     if(!button)return;
     const item=state.datasets.find(dataset=>dataset.id===button.dataset.id);
     if(!item)return;
-    if(button.dataset.action==="visualize"){state.activeDataset=item;renderPage("dashboard");}
-    if(button.dataset.action==="etl"){state.activeDataset=item;renderPage("etl");}
-    if(button.dataset.action==="move-folder"){
-      item.folderId=document.querySelector(`[data-folder-select="${CSS.escape(item.id)}"]`).value||"";
-      await app.storage.saveDataset(item);
-      state.datasets=await app.storage.getAllForUser(app.auth.getSession().id);
-      await renderVault(main);
-      toast(item.folderId?"Dataset moved to folder.":"Dataset moved to Unfiled.");
+    if(button.dataset.action==="load"){
+      state.activeDataset=item;
+      renderPage("dashboard");
+      return;
     }
-    if(button.dataset.action==="rename"){
-      openModal("Rename dataset",`<div class="field"><label>Dataset name</label><input id="rename-name" value="${escapeHTML(item.name)}"></div>`,`<button class="btn" data-close>Cancel</button><button class="btn primary" id="confirm-rename">Save name</button>`);
-      document.getElementById("confirm-rename").onclick=async()=>{item.name=document.getElementById("rename-name").value.trim()||item.name;await app.storage.saveDataset(item);closeModal();renderVault(main);toast("Dataset renamed.");};
+    if(button.dataset.action==="move-folder"){
+      openModal("Move dataset to folder",`<div class="field"><label for="move-folder-select">Destination folder</label><select class="folder-select" id="move-folder-select">${folderOptions(item.folderId||"")}</select></div>`,`<button class="btn" type="button" data-close>Cancel</button><button class="btn primary" id="confirm-move-folder" type="button">Move to Folder</button>`);
+      document.getElementById("confirm-move-folder").onclick=async()=>{
+        item.folderId=document.getElementById("move-folder-select").value||"";
+        await app.storage.saveDataset(item);
+        state.datasets=await app.storage.getAllForUser(app.auth.getSession().id);
+        closeModal();await renderVault(main);
+        toast(item.folderId?"Dataset moved to folder.":"Dataset moved to Unfiled.");
+      };
+      return;
     }
     if(button.dataset.action==="delete"){
-      openModal("Delete dataset","This removes the dataset from your browser vault.",`<button class="btn" data-close>Cancel</button><button class="btn primary" id="confirm-delete">Delete</button>`);
-      document.getElementById("confirm-delete").onclick=async()=>{await app.storage.deleteDataset(item.id);state.datasets=state.datasets.filter(dataset=>dataset.id!==item.id);if(state.activeDataset?.id===item.id)state.activeDataset=state.datasets[0]||null;closeModal();await renderVault(main);toast("Dataset deleted.");};
+      openModal("Delete dataset","This removes the dataset from your browser vault.",`<button class="btn" type="button" data-close>Cancel</button><button class="btn primary" id="confirm-delete">Delete</button>`);
+      document.getElementById("confirm-delete").onclick=async()=>{
+        await app.storage.deleteDataset(item.id);
+        state.datasets=state.datasets.filter(dataset=>dataset.id!==item.id);
+        if(state.activeDataset?.id===item.id)state.activeDataset=state.datasets[0]||null;
+        closeModal();await renderVault(main);toast("Dataset deleted.");
+      };
     }
   };
-  const zone=document.getElementById("vault-upload");
-  const input=zone.querySelector("input");
-  input.onchange=async()=>{await uploadVaultFiles(input.files);};
-  zone.ondragover=e=>{e.preventPreventDefault?.();e.preventDefault();zone.classList.add("dragover");};
-  zone.ondragleave=()=>zone.classList.remove("dragover");
-  zone.ondrop=async e=>{e.preventDefault();zone.classList.remove("dragover");await uploadVaultFiles(e.dataTransfer.files);};
-  async function uploadVaultFiles(files){
-    if(!files.length)return;
-    try{const uploaded=await app.ingestion.ingestFiles(files,app.auth.getSession().id);state.datasets=await app.storage.getAllForUser(app.auth.getSession().id);state.activeDataset=uploaded[uploaded.length-1]||state.activeDataset;await renderVault(main);toast(`${uploaded.length} dataset(s) uploaded.`);}catch(error){toast(error.message);}
-  }
 }
 
 function renderETL(main){
-  const dataset=state.activeDataset;
-  if(!dataset)return renderDashboard(main);
+  const dataset=state.activeDataset||state.datasets[0]||null;
+  if(!dataset){
+    main.innerHTML=`<section class="studio-empty-state"><span class="studio-empty-icon" aria-hidden="true">⌘</span><h1>Your cleaning studio is ready</h1><p>Upload datasets on the Dashboard to clean, filter, and join them here.</p><button class="btn primary" id="studio-go-dashboard" type="button">Go to Dashboard</button></section>`;
+    document.getElementById("studio-go-dashboard").onclick=()=>renderPage("dashboard");
+    return;
+  }
+  state.activeDataset=dataset;
   const beforeRows=(dataset.rows||[]).map(row=>({...row}));
   let working=beforeRows.map(row=>({...row}));
   const columns=dataset.columns||app.ingestion.inferColumns(working);
-  const audit=app.etl.auditRows(beforeRows);
-  const size=new Blob([JSON.stringify(beforeRows)]).size;
-  const columnOptions=columns.map(column=>`<option value="${escapeHTML(column)}">${escapeHTML(column)}</option>`).join("");
-  main.innerHTML=pageHead("4-Step Data Engineering Cycle","Profile, audit, clean, filter, transform, and join your local datasets")+`
-    <section class="engineering-steps" aria-label="Data engineering steps">
-      <article class="engineering-step"><strong>Step 1 · Profile</strong><span>${beforeRows.length.toLocaleString()} rows · ${columns.length} columns · ${formatBytes(size)}</span></article>
-      <article class="engineering-step"><strong>Step 2 · Audit</strong><span>${audit.duplicateCount} duplicates · ${audit.missingCount} missing · ${audit.whitespaceCount} whitespace issues</span></article>
-      <article class="engineering-step"><strong>Step 3 · Clean &amp; filter</strong><span>Normalize values, fill missing cells, remove duplicates, and filter by keyword.</span></article>
-      <article class="engineering-step"><strong>Step 4 · Transform &amp; join</strong><span>Join two or more datasets and compare before / after records.</span></article>
-    </section>
-    <section class="etl-audit-grid" aria-label="Audit findings">
-      <article><b>${audit.duplicateCount}</b><small>Duplicate rows</small></article>
-      <article><b>${audit.missingCount}</b><small>Missing values</small></article>
-      <article><b>${audit.whitespaceCount}</b><small>Extra whitespace</small></article>
-      <article><b>${audit.casingInconsistencies}</b><small>Casing variants</small></article>
-      <article><b>${audit.spellingCount}</b><small>Likely spelling variants</small></article>
-      <article><b>${formatBytes(size)}</b><small>Estimated size</small></article>
-    </section>
-    <div class="etl-grid">
-      <aside class="card control-card">
-        <h3>Step 3 · Clean &amp; filter</h3>
-        <div class="stat-row"><article><b id="before-count">${beforeRows.length}</b><small>Before</small></article><article><b id="after-count">${working.length}</b><small>After</small></article><article><b id="removed-count">0</b><small>Removed</small></article></div>
-        <button class="btn primary full-width" id="auto-clean" type="button">Auto-clean dataset</button>
-        <button class="btn full-width" id="remove-duplicates" type="button" style="margin-top:8px">Remove duplicates</button>
-        <button class="btn full-width" id="trim-values" type="button" style="margin-top:8px">Normalize whitespace</button>
-        <label class="field" style="margin-top:14px"><span>Missing values</span><select id="missing-strategy"><option value="Mode">Fill with most common</option><option value="Mean">Fill with mean</option><option value="Median">Fill with median</option><option value="Custom">Fill with custom value</option><option value="Drop">Drop rows</option></select></label>
-        <label class="field"><span>Column</span><select id="missing-column">${columnOptions}</select></label>
-        <label class="field"><span>Custom value</span><input id="custom-value" placeholder="e.g. 0 or Unknown"></label>
-        <button class="btn full-width" id="apply-missing" type="button">Handle missing values</button>
-        <h3 style="margin-top:20px">Keyword filter</h3>
-        <label class="field"><span>Search all columns</span><input id="keyword-filter" type="search" placeholder="Enter a keyword"></label>
-        <button class="btn full-width" id="apply-keyword-filter" type="button">Filter rows</button>
-        <button class="text-button full-width" id="reset-working-data" type="button" style="margin-top:8px">Reset to original data</button>
-      </aside>
-      <article class="card">
-        <div class="card-head"><div><h3>Before vs. after cleaning</h3><small class="meta">Previewing up to 12 rows on each side</small></div><button class="btn primary" id="save-cleaned" type="button">Save cleaned dataset</button></div>
-        <div class="comparison-grid"><section><h4>Before cleaning</h4><div class="preview-table" id="before-preview">${tableHTML(beforeRows,12)}</div></section><section><h4>After cleaning</h4><div class="preview-table" id="after-preview">${tableHTML(working,12)}</div></section></div>
+  const columnOptions=`<option value="">Select column</option>${columns.map(column=>`<option value="${escapeHTML(column)}">${escapeHTML(column)}</option>`).join("")}`;
+  const datasets=state.datasets;
+  const sourceAId=state.joinDatasetIds[0]&&datasets.some(item=>item.id===state.joinDatasetIds[0])?state.joinDatasetIds[0]:dataset.id;
+  const sourceBId=state.joinDatasetIds.find(id=>id!==sourceAId&&datasets.some(item=>item.id===id))||datasets.find(item=>item.id!==sourceAId)?.id||"";
+  const datasetOptions=selectedId=>datasets.map(item=>`<option value="${escapeHTML(item.id)}" ${item.id===selectedId?"selected":""}>${escapeHTML(item.name)}</option>`).join("");
+  let removedDuplicates=0,standardizedCells=0;
+  main.innerHTML=pageHead("Clean &amp; Join Studio",`${escapeHTML(dataset.name)} · clean and combine your local datasets`)+`
+    <section class="studio-workbench" aria-label="Clean and join workbench">
+      <article class="studio-panel studio-cleaning-panel">
+        <header class="studio-panel-heading"><div><span class="studio-eyebrow">CLEANING RULES</span><h2>Refine your data</h2><p>Choose the rules to apply to the active dataset.</p></div><span class="studio-source-badge">${escapeHTML(dataset.name)}</span></header>
+        <div class="studio-rule-list">
+          <label class="studio-rule-card"><input id="rule-deduplicate" type="checkbox" checked><span class="studio-rule-copy"><strong>Deduplicate Rows</strong><small>Keep one copy of each identical row.</small></span></label>
+          <label class="studio-rule-card"><input id="rule-whitespace" type="checkbox" checked><span class="studio-rule-copy"><strong>Normalize Whitespace</strong><small>Trim edges and collapse repeated spaces.</small></span></label>
+          <label class="studio-rule-card"><input id="rule-standardize" type="checkbox" checked><span class="studio-rule-copy"><strong>Spell &amp; Casing Standardization</strong><small>Unify text casing and likely spelling variants.</small></span></label>
+          <div class="studio-rule-card studio-rule-field"><span class="studio-rule-copy"><strong>Missing Value Strategy</strong><small>Choose how blank cells are handled.</small></span><select id="missing-strategy" aria-label="Missing Value Strategy"><option value="na">N/A</option><option value="drop">Drop Empty</option><option value="mean">Mean</option></select></div>
+          <div class="studio-rule-card studio-filter-rule"><span class="studio-rule-copy"><strong>Row Filter</strong><small>Keep rows matching a value in one column.</small></span><div class="studio-filter-controls"><select id="filter-column" aria-label="Filter column">${columnOptions}</select><input id="filter-text" type="search" placeholder="Search text" aria-label="Row filter search text"></div></div>
+        </div>
+        <button class="btn primary studio-apply-button" id="apply-cleaning" type="button">Apply Cleaning</button>
       </article>
-    </div>
-    <article class="card" style="margin-top:16px">
-      <div class="card-head"><div><h3>Step 4 · Transform &amp; join</h3><small class="meta">Select any two or more datasets. Join fields must have matching column names.</small></div></div>
-      <div class="toolbar"><select id="join-datasets" multiple size="4" aria-label="Datasets to join">${state.datasets.map(item=>`<option value="${escapeHTML(item.id)}" ${(state.joinDatasetIds.length?state.joinDatasetIds.includes(item.id):item.id===dataset.id)?"selected":""}>${escapeHTML(item.name)}</option>`).join("")}</select><select id="join-key" aria-label="Shared join column"></select><select id="join-mode" aria-label="Join type"><option value="inner">Inner Join</option><option value="left">Left Join</option><option value="full">Full Outer Join</option><option value="append">Append Rows</option></select><button class="btn primary" id="run-join" type="button">Run merge</button></div>
-      <label class="field" style="max-width:280px"><span>Save joined dataset in</span><select class="folder-select" id="join-folder">${folderOptions(dataset.folderId||"")}</select></label>
-      <p class="muted-copy" id="join-hint">Hold Ctrl (Windows) or Command (Mac) to select multiple datasets.</p>
-    </article>`;
+      <article class="studio-panel studio-join-panel">
+        <header class="studio-panel-heading"><div><span class="studio-eyebrow">DATASET JOINER</span><h2>Build a join</h2><p>Select two workspace datasets and how their rows should combine.</p></div><span class="studio-join-icon" aria-hidden="true">⇄</span></header>
+        <div class="studio-join-builder">
+          <label class="studio-control"><span>Source A</span><select id="join-source-a" aria-label="Source A">${datasetOptions(sourceAId)}</select></label>
+          <label class="studio-control"><span>Join Mode</span><select id="join-mode" aria-label="Join Mode"><option value="inner">Inner Join</option><option value="left">Left Join</option><option value="full">Full Outer Join</option><option value="append">Append Rows</option></select></label>
+          <label class="studio-control"><span>Source B</span><select id="join-source-b" aria-label="Source B"><option value="">Select a second dataset</option>${datasetOptions(sourceBId)}</select></label>
+          <label class="studio-control"><span>Key Column</span><select id="join-key" aria-label="Key Column"><option value="">Select a shared key</option></select></label>
+        </div>
+        <div class="studio-join-footer"><p class="muted-copy" id="join-hint" aria-live="polite"></p><button class="btn primary" id="run-join" type="button">Join Datasets</button></div>
+        <label class="studio-control studio-folder-control"><span>Save joined dataset in</span><select class="folder-select" id="join-folder">${folderOptions(dataset.folderId||"")}</select></label>
+      </article>
+    </section>
+    <section class="studio-comparison" aria-label="Before and after cleaning comparison">
+      <header class="studio-comparison-heading"><div><span class="studio-eyebrow">CLEANING PREVIEW</span><h2>Before Cleaning vs. After Cleaning</h2><p>Previewing up to 12 rows from the active dataset.</p></div><button class="btn" id="save-cleaned" type="button">Save Cleaned Dataset</button></header>
+      <div class="studio-summary-pills"><span><strong id="removed-duplicates-count">0</strong> duplicates removed</span><span><strong id="standardized-cells-count">0</strong> standardized cells</span><span><strong id="output-rows-count">${working.length.toLocaleString()}</strong> total output rows</span></div>
+      <div class="studio-comparison-grid"><article class="studio-preview-card"><h3>Before Cleaning</h3><div class="studio-table-wrap" id="before-preview">${tableHTML(beforeRows,12)}</div></article><article class="studio-preview-card"><h3>After Cleaning</h3><div class="studio-table-wrap" id="after-preview">${tableHTML(working,12)}</div></article></div>
+    </section>`;
   const refreshComparison=()=>{
     document.getElementById("after-preview").innerHTML=tableHTML(working,12);
-    document.getElementById("after-count").textContent=working.length;
+    document.getElementById("removed-duplicates-count").textContent=removedDuplicates.toLocaleString();
+    document.getElementById("standardized-cells-count").textContent=standardizedCells.toLocaleString();
+    document.getElementById("output-rows-count").textContent=working.length.toLocaleString();
   };
-  document.getElementById("auto-clean").onclick=()=>{
-    const result=app.etl.autoClean(working);
-    working=result.rows;
-    document.getElementById("removed-count").textContent=result.removedDuplicates;
+  const countChangedCells=(before,after)=>{
+    let count=0;
+    for(let index=0;index<Math.min(before.length,after.length);index++){
+      const keys=new Set([...Object.keys(before[index]),...Object.keys(after[index])]);
+      for(const key of keys)if(!Object.is(before[index][key],after[index][key]))count++;
+    }
+    return count;
+  };
+  document.getElementById("apply-cleaning").onclick=()=>{
+    const filterColumn=document.getElementById("filter-column").value;
+    const filterText=document.getElementById("filter-text").value.trim();
+    if(filterText&&!filterColumn){toast("Choose a column for the row filter.");return;}
+    working=beforeRows.map(row=>({...row}));
+    removedDuplicates=0;standardizedCells=0;
+    if(document.getElementById("rule-whitespace").checked){
+      const normalized=app.etl.trimWhitespace(working);
+      standardizedCells+=countChangedCells(working,normalized);
+      working=normalized;
+    }
+    if(document.getElementById("rule-standardize").checked){
+      const standardized=app.etl.standardizeText(working,false);
+      standardizedCells+=standardized.normalizedValues;
+      working=standardized.rows;
+    }
+    if(document.getElementById("rule-deduplicate").checked){
+      const unique=app.etl.removeDuplicates(working);
+      working=unique.rows;removedDuplicates=unique.removed;
+    }
+    const strategy=document.getElementById("missing-strategy").value;
+    const currentColumns=[...new Set(working.flatMap(row=>Object.keys(row||{})))];
+    if(strategy==="na")working=app.etl.handleMissing(working,currentColumns,"Custom","N/A");
+    if(strategy==="drop")working=app.etl.handleMissing(working,currentColumns,"Drop");
+    if(strategy==="mean"){
+      for(const column of currentColumns){
+        const values=working.map(row=>row[column]).filter(value=>value!=null&&String(value).trim()!=="");
+        const numeric=values.length>0&&values.every(value=>Number.isFinite(Number(value)));
+        working=app.etl.handleMissing(working,[column],numeric?"Mean":"Custom","N/A");
+      }
+    }
+    if(filterText)working=app.etl.filterRows(working,[{column:filterColumn,operator:"contains",value:filterText}]);
     refreshComparison();state.operations++;
-    toast(`Cleaned data: ${result.removedDuplicates} duplicates removed, ${result.filledValues} values filled, ${result.normalizedValues} text values normalized.`);
-  };
-  document.getElementById("remove-duplicates").onclick=()=>{
-    const result=app.etl.removeDuplicates(working);working=result.rows;
-    document.getElementById("removed-count").textContent=Number(document.getElementById("removed-count").textContent)+result.removed;
-    refreshComparison();state.operations++;toast(`${result.removed} duplicate rows removed.`);
-  };
-  document.getElementById("trim-values").onclick=()=>{working=app.etl.trimWhitespace(working);refreshComparison();toast("Whitespace trimmed.");};
-  document.getElementById("apply-missing").onclick=()=>{
-    const strategy=document.getElementById("missing-strategy").value,column=document.getElementById("missing-column").value,custom=document.getElementById("custom-value").value;
-    working=app.etl.handleMissing(working,[column],strategy,custom);refreshComparison();state.operations++;toast("Missing values handled.");
-  };
-  document.getElementById("apply-keyword-filter").onclick=()=>{
-    const keyword=document.getElementById("keyword-filter").value.trim().toLowerCase();
-    if(!keyword){toast("Enter a keyword to filter rows.");return;}
-    working=working.filter(row=>Object.values(row).some(value=>String(value??"").toLowerCase().includes(keyword)));
-    refreshComparison();toast(`${working.length} matching rows.`);
-  };
-  document.getElementById("reset-working-data").onclick=()=>{
-    working=beforeRows.map(row=>({...row}));document.getElementById("removed-count").textContent="0";refreshComparison();toast("Working data reset to the original dataset.");
+    toast(`Cleaning applied: ${removedDuplicates} duplicates removed; ${standardizedCells} cells standardized.`);
   };
   document.getElementById("save-cleaned").onclick=()=>{
     openModal("Save cleaned dataset",`<div class="field"><label for="cleaned-name">Dataset name</label><input id="cleaned-name" maxlength="80" value="${escapeHTML(`${dataset.name} - Cleaned`)}"></div><div class="field" style="margin-top:12px"><label for="cleaned-folder">Folder</label><select class="folder-select" id="cleaned-folder">${folderOptions(dataset.folderId||"")}</select></div>`,`<button class="btn" type="button" data-close>Cancel</button><button class="btn primary" id="confirm-save-cleaned" type="button">Save dataset</button>`);
     document.getElementById("confirm-save-cleaned").onclick=async()=>{
       const name=document.getElementById("cleaned-name").value.trim();
       if(!name){toast("Enter a dataset name.");return;}
-      const cleaned={userId:app.auth.getSession().id,name,originalName:`${name}.csv`,category:"Structured",type:"text/csv",size:new Blob([JSON.stringify(working)]).size,folderId:document.getElementById("cleaned-folder").value,createdAt:new Date().toISOString(),rows:working.map(row=>({...row})),columns:app.ingestion.inferColumns(working)};
+      const cleaned={userId:app.auth.getSession().id,name,originalName:`${name}.csv`,category:"Structured",kind:"cleaned",type:"text/csv",size:new Blob([JSON.stringify(working)]).size,folderId:document.getElementById("cleaned-folder").value,createdAt:new Date().toISOString(),rows:working.map(row=>({...row})),columns:app.ingestion.inferColumns(working)};
       await app.storage.saveDataset(cleaned);state.datasets=await app.storage.getAllForUser(cleaned.userId);state.activeDataset=cleaned;closeModal();renderPage("dashboard");toast("Cleaned dataset saved.");
     };
   };
-  const joinSelect=document.getElementById("join-datasets");
-  const keySelect=document.getElementById("join-key");
-  const modeSelect=document.getElementById("join-mode");
+  const sourceASelect=document.getElementById("join-source-a");
+  const sourceBSelect=document.getElementById("join-source-b");
+  const joinKeySelect=document.getElementById("join-key");
+  const joinModeSelect=document.getElementById("join-mode");
+  const joinButton=document.getElementById("run-join");
   const updateJoinKeys=()=>{
-    const selected=[...joinSelect.selectedOptions].map(option=>state.datasets.find(item=>item.id===option.value)).filter(Boolean);
-    const shared=selected.length?selected[0].columns||app.ingestion.inferColumns(selected[0].rows||[]):[];
-    const keys=shared.filter(key=>selected.every(item=>(item.columns||app.ingestion.inferColumns(item.rows||[])).includes(key)));
-    keySelect.innerHTML=keys.map(key=>`<option value="${escapeHTML(key)}">${escapeHTML(key)}</option>`).join("");
-    keySelect.disabled=modeSelect.value==="append"||keys.length===0;
-    document.getElementById("join-hint").textContent=selected.length<2?"Select at least two datasets to join.":modeSelect.value==="append"?"Append mode combines rows without a shared key.":keys.length?`${keys.length} shared column(s) available as join keys.`:"No shared column names. Rename matching columns or use Append Rows.";
+    if(sourceASelect.value===sourceBSelect.value&&sourceBSelect.value){
+      sourceBSelect.value=datasets.find(item=>item.id!==sourceASelect.value)?.id||"";
+    }
+    [...sourceBSelect.options].forEach(option=>{option.disabled=Boolean(option.value)&&option.value===sourceASelect.value;});
+    const first=datasets.find(item=>item.id===sourceASelect.value);
+    const second=datasets.find(item=>item.id===sourceBSelect.value);
+    const firstColumns=first?.columns||app.ingestion.inferColumns(first?.rows||[]);
+    const secondColumns=second?.columns||app.ingestion.inferColumns(second?.rows||[]);
+    const shared=firstColumns.filter(column=>secondColumns.includes(column));
+    const mode=joinModeSelect.value;
+    const selectedKey=joinKeySelect.value;
+    joinKeySelect.innerHTML=`<option value="">Select a shared key</option>${shared.map(column=>`<option value="${escapeHTML(column)}">${escapeHTML(column)}</option>`).join("")}`;
+    joinKeySelect.value=shared.includes(selectedKey)?selectedKey:(shared[0]||"");
+    joinKeySelect.disabled=mode==="append"||!shared.length;
+    joinButton.disabled=!first||!second||first.id===second.id||(mode!=="append"&&!shared.length);
+    document.getElementById("join-hint").textContent=datasets.length<2?"Upload at least two datasets on the Dashboard to join them here.":!second?"Choose a second dataset.":mode==="append"?"Append mode combines rows without a shared key.":shared.length?`${shared.length} shared key column(s) available.`:"No shared key columns. Choose Append Rows to combine these datasets.";
   };
-  joinSelect.onchange=updateJoinKeys;modeSelect.onchange=updateJoinKeys;updateJoinKeys();
-  document.getElementById("run-join").onclick=async()=>{
-    const selected=[...joinSelect.selectedOptions].map(option=>state.datasets.find(item=>item.id===option.value)).filter(Boolean);
-    if(selected.length<2){toast("Select at least two datasets.");return;}
-    const mode=modeSelect.value;
-    if(mode!=="append"&&!keySelect.value){toast("Choose a shared join column.");return;}
+  sourceASelect.onchange=updateJoinKeys;sourceBSelect.onchange=updateJoinKeys;joinModeSelect.onchange=updateJoinKeys;updateJoinKeys();
+  joinButton.onclick=async()=>{
+    const selected=[datasets.find(item=>item.id===sourceASelect.value),datasets.find(item=>item.id===sourceBSelect.value)].filter(Boolean);
+    const mode=joinModeSelect.value;
+    if(selected.length<2||selected[0].id===selected[1].id){toast("Choose two different workspace datasets.");return;}
+    if(mode!=="append"&&!joinKeySelect.value){toast("Choose a shared key column or use Append Rows.");return;}
     try{
-      const merged=app.etl.joinMany(selected,keySelect.value,mode);
+      const merged=app.etl.joinMany(selected,joinKeySelect.value,mode);
       const name=selected.map(item=>item.name).join(" + ");
-      const joined={userId:app.auth.getSession().id,name,originalName:"joined-dataset.csv",category:"Structured",type:"text/csv",size:new Blob([JSON.stringify(merged)]).size,folderId:document.getElementById("join-folder").value,createdAt:new Date().toISOString(),rows:merged,columns:app.ingestion.inferColumns(merged)};
-      await app.storage.saveDataset(joined);state.datasets=await app.storage.getAllForUser(joined.userId);state.activeDataset=joined;state.operations++;renderPage("dashboard");toast(`Joined ${selected.length} datasets into ${merged.length} rows.`);
+      const joined={userId:app.auth.getSession().id,name,originalName:"joined-dataset.csv",category:"Structured",kind:"joined",type:"text/csv",size:new Blob([JSON.stringify(merged)]).size,folderId:document.getElementById("join-folder").value,createdAt:new Date().toISOString(),rows:merged,columns:app.ingestion.inferColumns(merged)};
+      await app.storage.saveDataset(joined);state.datasets=await app.storage.getAllForUser(joined.userId);state.activeDataset=joined;state.joinDatasetIds=[];state.operations++;await renderETL(main);toast(`Joined ${selected.length} datasets into ${merged.length} rows.`);
     }catch(error){toast(error.message);}
   };
 }
 
 function renderCopilot(main) {
-  const dataset=state.activeDataset;
-  if(!dataset)return renderDashboard(main);
+  if(!state.activeDataset&&state.datasets.length)state.activeDataset=state.datasets[0];
+  const dataset=state.activeDataset||null;
+  const locked=!hasUploadedDataset();
   const session=app.auth.getSession();
-  const insight=app.copilot.analyze(dataset.rows,session.persona);
   main.innerHTML=pageHead("AI Decision Co-Pilot","Persona-aware insights based on your active dataset")+`
+    <div class="ai-upload-banner" id="ai-upload-banner" ${locked?"":"hidden"}>
+      <div><strong>First upload your dataset on Dashboard</strong><span>Your chat room will unlock as soon as your data is ready.</span></div>
+      <button class="btn primary" id="ai-go-dashboard" type="button">Go to Dashboard</button>
+    </div>
     <div class="chat-layout">
-      <section class="card chat-box"><div class="card-head"><h3>Interactive data chat</h3><button class="btn" id="copilot-key">API key</button></div><div class="messages" id="copilot-messages"><div class="message">Ask me about trends, risks, revenue, or next actions.</div></div><div class="chat-input"><input id="copilot-question" placeholder="Ask a question about this data"><button class="btn primary" id="copilot-send">Send</button></div></section>
-      <aside><h3>Prioritized recommendations</h3><div class="recommendations">${insight.recommendations.map((text,index)=>`<article class="recommendation"><i>${index+1}</i><span>${escapeHTML(text)}</span></article>`).join("")}</div></aside>
+      <section class="card chat-box">
+        <div class="card-head"><h3>Interactive data chat</h3><div class="ai-chat-header-actions"><button class="btn" id="copilot-key" type="button">API key</button><span class="ai-lock-badge ${locked?"is-locked":"is-ready"}" id="ai-lock-badge">${locked?"Locked":"Ready"}</span></div></div>
+        <div class="quick-prompts" role="group" aria-label="Quick prompts">
+          <button type="button" data-ai-prompt="Summarize this dataset" ${locked?"disabled":""}>Summarize data</button>
+          <button type="button" data-ai-prompt="What trends should I review?" ${locked?"disabled":""}>Find trends</button>
+          <button type="button" data-ai-prompt="What are the data quality risks?" ${locked?"disabled":""}>Data quality risks</button>
+          <button type="button" data-ai-prompt="Suggest next actions from this data" ${locked?"disabled":""}>Suggest actions</button>
+        </div>
+        <div class="messages" id="copilot-messages"><div class="message">${locked?"Your chat room is ready when you upload a dataset.":"Ask me about trends, risks, revenue, or next actions."}</div></div>
+        <div class="chat-input"><input id="copilot-question" placeholder="${locked?"Upload a dataset on Dashboard to unlock prompts":"Ask a question about this data"}" ${locked?"disabled":""}><button class="btn primary" id="copilot-send" type="button" ${locked?"disabled":""}>Send</button></div>
+      </section>
+      <aside><h3>Prioritized recommendations</h3><div class="recommendations" id="copilot-recommendations">${dataset?app.copilot.analyze(dataset.rows||[],session.persona).recommendations.map((text,index)=>`<article class="recommendation"><i>${index+1}</i><span>${escapeHTML(text)}</span></article>`).join(""):`<p class="muted-copy">Upload a dataset to generate recommendations.</p>`}</div></aside>
     </div>`;
+  document.getElementById("ai-go-dashboard").onclick=()=>renderPage("dashboard");
   document.getElementById("copilot-key").onclick=()=>openModal("Optional LLM API","Your key is stored only in this browser.","<button class=\"btn\" data-close>Cancel</button><button class=\"btn primary\" id=\"save-api-key\">Save key</button><div class=\"field\" style=\"grid-column:1/-1;margin-top:12px\"><label>OpenAI API key</label><input id=\"api-key-input\" type=\"password\" value=\""+escapeHTML(localStorage.getItem("dataweave_api_key")||"")+"\"</div>");
   const send=async()=>{
+    if(!hasUploadedDataset())return;
+    const activeDataset=state.activeDataset||state.datasets.find(item=>item.userId===session.id);
+    if(!activeDataset)return;
     const input=document.getElementById("copilot-question"),question=input.value.trim();if(!question)return;
     const messages=document.getElementById("copilot-messages");
     messages.insertAdjacentHTML("beforeend",`<div class="message user">${escapeHTML(question)}</div>`);
     input.value="";
-    const answer=await app.copilot.ask(question,dataset.rows,session.persona);
+    const answer=await app.copilot.ask(question,activeDataset.rows||[],session.persona);
     messages.insertAdjacentHTML("beforeend",`<div class="message">${escapeHTML(answer)}</div>`);
     messages.scrollTop=messages.scrollHeight;
   };
   document.getElementById("copilot-send").onclick=send;
   document.getElementById("copilot-question").onkeydown=e=>{if(e.key==="Enter")send();};
-}
-
-function renderCRM(main) {
-  const session=app.auth.getSession();
-  const metrics=app.crm.getMetrics(session,state.datasets,state.operations);
-  const channelFilter=`All`;
-  main.innerHTML=pageHead("CRM & Global Traffic","User engagement and customer acquisition intelligence")+`
-    <section class="crm-cards">
-      <article class="kpi-card"><small>Persona</small><h2>${escapeHTML(metrics.persona)}</h2></article>
-      <article class="kpi-card"><small>Datasets managed</small><h2>${metrics.datasets}</h2></article>
-      <article class="kpi-card"><small>Cleaning operations</small><h2>${metrics.operations}</h2></article>
-      <article class="kpi-card"><small>Engagement</small><h2>${metrics.engagement}%</h2><span class="delta up">Active</span></article>
-    </section>
-    <section class="traffic-layout">
-      <article class="card"><div class="card-head"><h3>Traffic by country</h3></div><div id="world-map">${app.charts.getCountryMapSvg()}</div></article>
-      <article class="card"><div class="tabs" id="traffic-tabs"><button class="tab active" data-channel="All">All</button><button class="tab" data-channel="Organic">Organic</button><button class="tab" data-channel="Referral">Referral</button><button class="tab" data-channel="Direct">Direct</button><button class="tab" data-channel="Invalid">Invalid</button></div><input id="country-search" class="full-width" style="height:42px;border:1px solid var(--border);border-radius:10px;background:var(--bg-elevated);color:var(--text-primary);padding:0 12px" placeholder="Search country"><div id="country-list"></div></article>
-    </section>`;
-  let channel=channelFilter;
-  function renderCountries(){
-    let items=app.crm.traffic.filter(item=>(channel==="All"||channel==="Invalid" && item.channel==="Invalid"||item.channel===channel)&&item.country.toLowerCase().includes(document.getElementById("country-search").value.toLowerCase()));
-    const max=Math.max(...items.map(item=>item.sessions),1);
-    document.getElementById("country-list").innerHTML=items.map(item=>`<div class="country-row"><div class="country-label"><span>${item.flag} ${escapeHTML(item.country)}</span><strong>${item.sessions.toLocaleString()}</strong></div><div class="country-bar"><i style="width:${item.sessions/max*100}%"></i></div><small>${item.duration} · ${item.channel}</small></div>`).join("")||"<p>No countries match.</p>";
-  }
-  document.querySelectorAll("#traffic-tabs .tab").forEach(tab=>tab.onclick=()=>{document.querySelectorAll("#traffic-tabs .tab").forEach(item=>item.classList.remove("active"));tab.classList.add("active");channel=tab.dataset.channel;renderCountries();});
-  document.getElementById("country-search").oninput=renderCountries;renderCountries();
+  document.querySelectorAll("[data-ai-prompt]").forEach(button=>button.onclick=()=>{
+    if(button.disabled||!hasUploadedDataset())return;
+    document.getElementById("copilot-question").value=button.dataset.aiPrompt;
+    send();
+  });
+  window.refreshAiDecisionRoomLock();
 }
 
 function renderExports(main) {

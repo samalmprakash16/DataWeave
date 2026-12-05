@@ -54,16 +54,5 @@ function setTheme(theme) {
   });
 }
 
-function getCountryMapSvg() {
-  const countries=[
-    ["United States",720,185,1],["Brazil",520,310,2],["United Kingdom",410,145,3],["Germany",455,158,4],
-    ["India",650,255,5],["China",680,180,6],["Australia",790,355,7],["South Africa",485,355,8]
-  ];
-  return `<svg viewBox="0 0 900 420" role="img" aria-label="World country traffic map"><rect width="900" height="420" rx="16" fill="transparent"/>
-    <path d="M70 120L220 70L350 105L390 210L300 270L170 230Z" fill="#23283A"/><path d="M390 95L540 75L650 125L610 220L490 205Z" fill="#23283A"/>
-    <path d="M130 250L260 280L310 380L210 390L120 325Z" fill="#23283A"/><path d="M600 220L760 205L820 285L760 370L625 345Z" fill="#23283A"/>
-    ${countries.map(([name,x,y,index])=>`<circle cx="${x}" cy="${y}" r="${8+index*2}" fill="${index%3?"#6C5CE7":"#F59E0B"}" opacity=".9"><title>${name}</title></circle>`).join("")}</svg>`;
-}
-
 window.DataWeave=window.DataWeave||{};
-Object.assign(window.DataWeave,{charts:{createChart,getCountryMapSvg,aggregateRows,destroyChart,setTheme}});
+Object.assign(window.DataWeave,{charts:{createChart,aggregateRows,destroyChart,setTheme}});

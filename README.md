@@ -28,8 +28,7 @@ Deploy the repository root as a static site. `vercel.json` selects Vercel's **Ot
 - IndexedDB browser storage vault
 - Dataset profiling, quality audits, automatic cleaning, keyword filtering, before/after comparison, and multi-dataset joins
 - Data-derived KPI cards, categorical distribution, column breakdown, and numeric summaries
-- Rule-based data insights and optional OpenAI API chat
-- CRM and country traffic analytics
+- AI Decision Co-Pilot chat is visible while locked until a dataset is uploaded; rule-based insights and optional OpenAI API chat use the active dataset
 - CSV, XLSX, PDF, DOCX, and XML exports
 - Dark and light themes
 

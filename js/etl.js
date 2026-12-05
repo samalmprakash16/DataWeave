@@ -27,7 +27,7 @@ function handleMissing(rows,columns,strategy,customValue=""){
   });
   return result;
 }
-function trimWhitespace(rows){return rows.map(row=>Object.fromEntries(Object.entries(row).map(([key,value])=>[key.trim(),typeof value==="string"?value.trim():value])));}
+function trimWhitespace(rows){return rows.map(row=>Object.fromEntries(Object.entries(row).map(([key,value])=>[key.normalize("NFKC").trim().replace(/\s+/g," "),typeof value==="string"?value.normalize("NFKC").trim().replace(/\s+/g," "):value])));}
 function standardizeCase(rows,column,mode){return rows.map(row=>({...row,[column]:typeof row[column]==="string"?(mode==="Upper"?row[column].toUpperCase():mode==="Lower"?row[column].toLowerCase():row[column].replace(/\b\w/g,c=>c.toUpperCase())):row[column]}));}
 function filterRows(rows,conditions){
   return rows.filter(row=>conditions.every(({column,operator,value})=>{
@@ -123,13 +123,13 @@ function auditRows(rows){
   const spellingVariants=findSpellingVariants(rows);
   return {rowCount:rows.length,columnCount:columns.length,duplicateCount,missingCount,whitespaceCount,casingInconsistencies,spellingCount:spellingVariants.length,spellingVariants};
 }
-function autoClean(rows){
-  let normalizedValues=0,filledValues=0;
+function standardizeText(rows,normalizeWhitespace=true){
+  let normalizedValues=0;
   const normalized=rows.map(row=>{
     const result={};
     for(const [column,value] of Object.entries(row||{})){
-      const key=column.normalize("NFKC").trim().replace(/\s+/g," ");
-      const next=typeof value==="string"?value.normalize("NFKC").trim().replace(/\s+/g," "):value;
+      const key=normalizeWhitespace?column.normalize("NFKC").trim().replace(/\s+/g," "):column;
+      const next=typeof value==="string"?(normalizeWhitespace?value.normalize("NFKC").trim().replace(/\s+/g," "):value.normalize("NFKC")):value;
       if(key!==column||next!==value)normalizedValues++;
       result[key]=next;
     }
@@ -182,6 +182,13 @@ function autoClean(rows){
       if(canonical!==undefined&&canonical!==value){row[column]=canonical;normalizedValues++;}
     }
   }
+  return {rows:normalized,normalizedValues};
+}
+function autoClean(rows){
+  const standardized=standardizeText(rows);
+  const normalized=standardized.rows;
+  let normalizedValues=standardized.normalizedValues,filledValues=0;
+  const columns=[...new Set(normalized.flatMap(row=>Object.keys(row)))];
   for(const column of columns){
     const values=normalized.map(row=>row[column]).filter(value=>!isMissing(value));
     const numeric=values.length>0&&values.every(value=>typeof value==="number"||(String(value).trim()!==""&&Number.isFinite(Number(value))));
@@ -256,4 +263,4 @@ function joinMany(datasets,key,mode="inner"){
   return joined;
 }
 window.DataWeave=window.DataWeave||{};
-Object.assign(window.DataWeave,{etl:{removeDuplicates,inferTypes,handleMissing,trimWhitespace,standardizeCase,filterRows,joinRows,auditRows,autoClean,joinMany}});
+Object.assign(window.DataWeave,{etl:{removeDuplicates,inferTypes,handleMissing,trimWhitespace,standardizeCase,standardizeText,filterRows,joinRows,auditRows,autoClean,joinMany}});
