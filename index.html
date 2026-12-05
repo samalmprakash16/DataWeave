@@ -104,16 +104,16 @@
   </div>
 
   <div id="app-shell" class="app-shell" hidden>
-    <aside id="sidebar" class="sidebar">
-      <div class="brand sidebar-brand"><span class="brand-mark">DW</span><strong>DataWeave</strong></div>
+    <aside id="sidebar" class="sidebar" aria-label="Main sidebar" aria-hidden="true" inert>
+      <div class="brand sidebar-brand"><span class="brand-mark">DW</span><strong>DataWeave</strong><button id="dwPanelBackArrowBtn" class="icon-button sidebar-close" type="button" aria-label="Back and close navigation"><span aria-hidden="true">←</span></button></div>
       <nav id="main-nav" aria-label="Main navigation">
         <p>MAIN MENU</p>
-        <button class="nav-item active" data-page="dashboard"><span>▦</span>Dashboard</button>
-        <button class="nav-item" data-page="vault"><span>◈</span>Data Storage Room</button>
-        <button class="nav-item" data-page="etl"><span>⌘</span>Clean &amp; Join Studio</button>
-        <button class="nav-item" data-page="copilot"><span>✦</span>AI Decision Co-Pilot</button>
-        <button class="nav-item" data-page="exports"><span>⇧</span>Exports &amp; Reports</button>
-        <button class="nav-item" data-page="settings"><span>⚙</span>Settings</button>
+        <button class="nav-item active" data-page="dashboard"><span aria-hidden="true">▦</span><span class="sidebar-label">Dashboard</span></button>
+        <button class="nav-item" data-page="vault"><span aria-hidden="true">◈</span><span class="sidebar-label">Data Storage Room</span></button>
+        <button class="nav-item" data-page="etl"><span aria-hidden="true">⌘</span><span class="sidebar-label">Clean &amp; Join Studio</span></button>
+        <button class="nav-item" data-page="copilot"><span aria-hidden="true">✦</span><span class="sidebar-label">AI Decision Co-Pilot</span></button>
+        <button class="nav-item" data-page="exports"><span aria-hidden="true">⇧</span><span class="sidebar-label">Exports &amp; Reports</span></button>
+        <button class="nav-item" data-page="settings"><span aria-hidden="true">⚙</span><span class="sidebar-label">Settings</span></button>
       </nav>
       <div class="sidebar-sources">
         <section class="sidebar-dashboard" aria-label="Dashboard settings">
@@ -126,9 +126,9 @@
           <div id="sidebar-folders" class="sidebar-folders"></div>
         </section>
         <p>SOURCES &amp; FORMATS</p>
-        <button class="source-item" type="button" data-upload-accept=".csv,.xlsx,.xls,.xml"><span class="source-icon">XL</span>Excel / CSV / XML</button>
-        <button class="source-item" type="button" data-upload-accept=".pdf,.docx"><span class="source-icon">PDF</span>PDF / Docs</button>
-        <button class="source-item" type="button" data-upload-accept="image/*"><span class="source-icon">↗</span>Screenshots / Photos</button>
+        <button class="source-item" type="button" data-upload-accept=".csv,.xlsx,.xls,.xml"><span class="source-icon">XL</span><span class="sidebar-label">Excel / CSV / XML</span></button>
+        <button class="source-item" type="button" data-upload-accept=".pdf,.docx"><span class="source-icon">PDF</span><span class="sidebar-label">PDF / Docs</span></button>
+        <button class="source-item" type="button" data-upload-accept="image/*"><span class="source-icon">↗</span><span class="sidebar-label">Screenshots / Photos</span></button>
       </div>
       <input id="sidebar-upload-input" type="file" accept=".csv,.xlsx,.xls,.pdf,.docx,.xml,image/*" multiple hidden>
       <div class="upgrade-card">
@@ -137,11 +137,12 @@
         <p>Get more room to explore your data.</p>
         <button id="upgrade-plan" type="button">View plans <span aria-hidden="true">→</span></button>
       </div>
-      <button id="logout-button" class="nav-item logout"><span>↪</span>Logout</button>
+      <button id="logout-button" class="nav-item logout"><span aria-hidden="true">↪</span><span class="sidebar-label">Logout</span></button>
     </aside>
+    <button id="sidebar-backdrop" class="sidebar-backdrop" type="button" aria-label="Close navigation" aria-hidden="true" tabindex="-1" inert></button>
     <section class="workspace">
       <header class="topbar">
-        <button id="mobile-menu" class="icon-button mobile-menu" aria-label="Toggle menu">☰</button>
+        <button id="dwHamburgerOpenBtn" class="icon-button mobile-menu" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">☰</button>
         <label class="global-search"><span>⌕</span><input id="global-search" type="search" placeholder="Search workspace"></label>
         <div class="header-actions">
           <button id="theme-toggle" class="theme-switch" type="button" role="switch" aria-checked="true" aria-label="Switch to Daymode">

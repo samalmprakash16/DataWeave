@@ -210,7 +210,7 @@ function renderSidebarFolders(){
   const list=document.getElementById("sidebar-folders");
   if(!input||!list||!state.workspacePrefs)return;
   input.value=state.workspacePrefs.name;
-  list.innerHTML=`<button class="sidebar-folder${state.folderFilterId?"":" active"}" type="button" data-clear-folder><span aria-hidden="true">▤</span>All datasets</button>${state.workspacePrefs.folders.map(folder=>`<button class="sidebar-folder${state.folderFilterId===folder.id?" active":""}" type="button" data-folder-id="${escapeHTML(folder.id)}"><span aria-hidden="true">▰</span>${escapeHTML(folder.name)}</button>`).join("")}${state.workspacePrefs.folders.length?"":`<p class="sidebar-folder-empty">No folders yet</p>`}`;
+  list.innerHTML=`<button class="sidebar-folder${state.folderFilterId?"":" active"}" type="button" data-clear-folder><span class="sidebar-folder-icon" aria-hidden="true">▤</span><span class="sidebar-label">All datasets</span></button>${state.workspacePrefs.folders.map(folder=>`<button class="sidebar-folder${state.folderFilterId===folder.id?" active":""}" type="button" data-folder-id="${escapeHTML(folder.id)}"><span class="sidebar-folder-icon" aria-hidden="true">▰</span><span class="sidebar-label">${escapeHTML(folder.name)}</span></button>`).join("")}${state.workspacePrefs.folders.length?"":`<p class="sidebar-folder-empty">No folders yet</p>`}`;
   list.querySelector("[data-clear-folder]").onclick=()=>{state.folderFilterId=null;renderSidebarFolders();renderPage("vault");};
   list.querySelectorAll("[data-folder-id]").forEach(button=>button.onclick=()=>{
     state.folderFilterId=button.dataset.folderId;
@@ -249,7 +249,21 @@ function bindGlobalEvents() {
     toggle.onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
   });
   setTheme(localStorage.getItem("dataweave_theme") || "light");
-  document.getElementById("mobile-menu").onclick=()=>document.getElementById("sidebar").classList.toggle("open");
+  const sidebar=document.getElementById("sidebar");
+  const menuButton=document.getElementById("dwHamburgerOpenBtn");
+  const closeButton=document.getElementById("dwPanelBackArrowBtn");
+  const backdrop=document.getElementById("sidebar-backdrop");
+  const toggleSidebar=open=>setSidebarOpen(open);
+  menuButton.onclick=()=>toggleSidebar(!sidebar.classList.contains("open"));
+  closeButton.onclick=()=>toggleSidebar(false);
+  backdrop.onclick=()=>toggleSidebar(false);
+  document.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&sidebar.classList.contains("open")){
+      event.preventDefault();
+      toggleSidebar(false);
+    }
+  });
+  setSidebarOpen(false,false);
   document.getElementById("notifications-button").onclick=()=>toast("You are all caught up.");
   document.getElementById("messages-button").onclick=()=>toast("No new messages.");
   document.getElementById("upgrade-plan").onclick=()=>toast("Plan options are coming soon.");
@@ -284,10 +298,29 @@ function bindGlobalEvents() {
   document.getElementById("profile-pill").onclick=()=>renderPage("settings");
 }
 
+function setSidebarOpen(open,restoreFocus=true){
+  const sidebar=document.getElementById("sidebar");
+  const menuButton=document.getElementById("dwHamburgerOpenBtn");
+  const closeButton=document.getElementById("dwPanelBackArrowBtn");
+  const backdrop=document.getElementById("sidebar-backdrop");
+  sidebar.classList.toggle("open",open);
+  sidebar.setAttribute("aria-hidden",String(!open));
+  sidebar.inert=!open;
+  backdrop.classList.toggle("is-visible",open);
+  backdrop.setAttribute("aria-hidden",String(!open));
+  backdrop.inert=!open;
+  menuButton.setAttribute("aria-expanded",String(open));
+  menuButton.setAttribute("aria-label",open?"Close navigation":"Open navigation");
+  document.body.classList.toggle("sidebar-open",open);
+  if(open)closeButton.focus();
+  else if(restoreFocus)menuButton.focus();
+}
+
 async function renderPage(page) {
   state.page=page;
   document.querySelectorAll(".nav-item[data-page]").forEach(button=>button.classList.toggle("active",button.dataset.page===page));
-  document.getElementById("sidebar").classList.remove("open");
+  const sidebarWasOpen=document.getElementById("sidebar").classList.contains("open");
+  setSidebarOpen(false,false);
   const main=document.getElementById("main-content");
   if(page==="dashboard")renderDashboard(main);
   if(page==="vault")await renderVault(main);
@@ -297,6 +330,7 @@ async function renderPage(page) {
   if(page==="settings")renderSettings(main);
   main.className="page-enter";
   main.scrollTop=0;
+  if(sidebarWasOpen)main.focus();
 }
 
 function pageHead(title,subtitle,action="") {

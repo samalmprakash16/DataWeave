@@ -1,6 +1,6 @@
 :root {
   --primary: #6C5CE7;
-  --primary-hover: #5A4AD1;
+  --primary-hover: #7C6FF0;
   --primary-glow: rgba(108,92,231,.25);
   --accent-amber: #E07A16;
   --accent-gold: #F5B82E;
@@ -13,9 +13,11 @@
   --text-muted: #64748B;
   --border: #E5E7EB;
   --shadow: 0 6px 24px rgba(15,23,42,.06);
-  --scrollbar-track: #EEF0F6;
+  --scrollbar-track: #EAE8F5;
   --scrollbar-thumb: rgba(108,92,231,.38);
   --scrollbar-thumb-hover: #6C5CE7;
+  --hover-surface: rgba(108,92,231,.07);
+  --hover-border: rgba(108,92,231,.34);
   --radius: 16px;
   --gap: 16px;
   --sidebar: 224px;
@@ -29,9 +31,11 @@ html[data-theme="light"] {
   --text-muted: #64748B;
   --border: #E5E7EB;
   --shadow: 0 6px 24px rgba(15,23,42,.06);
-  --scrollbar-track: #EEF0F6;
+  --scrollbar-track: #EAE8F5;
   --scrollbar-thumb: rgba(108,92,231,.38);
   --scrollbar-thumb-hover: #6C5CE7;
+  --hover-surface: rgba(108,92,231,.07);
+  --hover-border: rgba(108,92,231,.34);
 }
 html[data-theme="dark"] {
   --bg-main: #0B0D14;
@@ -41,7 +45,9 @@ html[data-theme="dark"] {
   --text-muted: #94A3B8;
   --border: rgba(255,255,255,.08);
   --shadow: 0 18px 50px rgba(0,0,0,.28);
-  --scrollbar-track: #0B0D14;
+  --scrollbar-track: #10121B;
   --scrollbar-thumb: #6C5CE7;
   --scrollbar-thumb-hover: #7C6FF0;
+  --hover-surface: rgba(124,111,240,.12);
+  --hover-border: rgba(124,111,240,.42);
 }
