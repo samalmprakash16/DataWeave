@@ -23,11 +23,14 @@ Deploy the repository root as a static site. `vercel.json` selects Vercel's **Ot
 ## Features
 
 - Browser-local registration, sign-in, and password reset
-- CSV, Excel, PDF, and DOCX ingestion
+- Empty-first analytics dashboard with account-scoped dashboard names and folders
+- CSV, XLSX, PDF, DOCX, XML, and image ingestion (images use browser-side OCR)
 - IndexedDB browser storage vault
-- Duplicate removal, missing-value handling, trimming, filtering, joins, and append
-- KPI cards and interactive Chart.js dashboards
+- Dataset profiling, quality audits, automatic cleaning, keyword filtering, before/after comparison, and multi-dataset joins
+- Data-derived KPI cards, categorical distribution, column breakdown, and numeric summaries
 - Rule-based data insights and optional OpenAI API chat
 - CRM and country traffic analytics
-- CSV, Excel, PDF, and DOCX exports
+- CSV, XLSX, PDF, DOCX, and XML exports
 - Dark and light themes
+
+PDF, DOCX, and image parsing use browser-loaded third-party libraries; an internet connection is needed the first time those parsers are used. Image OCR runs in the browser and does not upload image contents to DataWeave servers.

@@ -13,6 +13,12 @@ function rowsToCSV(rows) {
 function exportCSV(rows,name="dataweave-data") {
   downloadBlob(new Blob([rowsToCSV(rows)],{type:"text/csv;charset=utf-8"}),`${name}.csv`);
 }
+function exportXML(rows,name="dataweave-data"){
+  const escape=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+  const columns=[...new Set(rows.flatMap(row=>Object.keys(row||{})))];
+  const xml=`<?xml version="1.0" encoding="UTF-8"?>\n<dataweave>\n${rows.map(row=>`  <row>${columns.map(column=>`<column name="${escape(column)}">${escape(row[column])}</column>`).join("")}</row>`).join("\n")}\n</dataweave>`;
+  downloadBlob(new Blob([xml],{type:"application/xml;charset=utf-8"}),`${name}.xml`);
+}
 function exportExcel(rows,name="dataweave-data") {
   if(!window.XLSX)throw new Error("Excel export library unavailable.");
   const sheet=XLSX.utils.json_to_sheet(rows);
@@ -50,4 +56,4 @@ async function exportDOCX(rows,insights,name="DataWeave-Executive-Report") {
   downloadBlob(blob,`${name}.docx`);
 }
 window.DataWeave=window.DataWeave||{};
-Object.assign(window.DataWeave,{exporter:{downloadBlob,rowsToCSV,exportCSV,exportExcel,exportPDF,exportDOCX}});
+Object.assign(window.DataWeave,{exporter:{downloadBlob,rowsToCSV,exportCSV,exportXML,exportExcel,exportPDF,exportDOCX}});

@@ -21,7 +21,7 @@
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/docx@9.1.1/build/index.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docx@9.1.1/dist/index.iife.js"></script>
 </head>
 <body>
   <div id="auth-view" class="auth-view">
@@ -95,7 +95,7 @@
       <p class="eyebrow">WORKSPACE READY</p>
       <h1 id="welcome-name">Welcome to DataWeave</h1>
       <div class="walkthrough">
-        <article><span>01</span><h3>Ingest anything</h3><p>CSV, Excel, PDF, DOCX, and demo data.</p></article>
+        <article><span>01</span><h3>Ingest anything</h3><p>CSV, Excel, PDF, DOCX, XML, and screenshots.</p></article>
         <article><span>02</span><h3>Understand faster</h3><p>Automated cleaning and live BI dashboards.</p></article>
         <article><span>03</span><h3>Decide confidently</h3><p>Persona-aware recommendations and reports.</p></article>
       </div>
@@ -117,12 +117,21 @@
         <button class="nav-item" data-page="settings"><span>⚙</span>Settings</button>
       </nav>
       <div class="sidebar-sources">
+        <section class="sidebar-dashboard" aria-label="Dashboard settings">
+          <label for="dashboard-name-input">DASHBOARD NAME</label>
+          <div class="sidebar-dashboard-name">
+            <input id="dashboard-name-input" type="text" maxlength="48" placeholder="My Dashboard">
+            <button id="save-dashboard-name" type="button" aria-label="Save dashboard name">Save</button>
+          </div>
+          <div class="sidebar-folder-heading"><strong>Folders</strong><button id="new-folder-button" type="button">+ New</button></div>
+          <div id="sidebar-folders" class="sidebar-folders"></div>
+        </section>
         <p>SOURCES &amp; FORMATS</p>
-        <button class="source-item" type="button" data-upload-accept=".csv,.xlsx,.xls"><span class="source-icon">XL</span>Excel / CSV</button>
+        <button class="source-item" type="button" data-upload-accept=".csv,.xlsx,.xls,.xml"><span class="source-icon">XL</span>Excel / CSV / XML</button>
         <button class="source-item" type="button" data-upload-accept=".pdf,.docx"><span class="source-icon">PDF</span>PDF / Docs</button>
-        <button class="source-item" type="button" data-upload-accept=".pdf,.docx"><span class="source-icon">↗</span>Raw / Unstructured</button>
+        <button class="source-item" type="button" data-upload-accept="image/*"><span class="source-icon">↗</span>Screenshots / Photos</button>
       </div>
-      <input id="sidebar-upload-input" type="file" accept=".csv,.xlsx,.xls,.pdf,.docx" multiple hidden>
+      <input id="sidebar-upload-input" type="file" accept=".csv,.xlsx,.xls,.pdf,.docx,.xml,image/*" multiple hidden>
       <div class="upgrade-card">
         <div class="upgrade-kicker"><span aria-hidden="true">♛</span><small>UPGRADE PLAN</small></div>
         <strong>Unlock more insights</strong>

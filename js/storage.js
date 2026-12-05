@@ -70,36 +70,5 @@ async function deleteForUsers(userIds) {
   });
 }
 
-async function seedDemoDatasets(userId) {
-  const existing = await getAllForUser(userId);
-  if (existing.length) return existing;
-  const dates = ["2025-01-08","2025-02-12","2025-03-10","2025-04-15","2025-05-14","2025-06-18","2025-07-11","2025-08-16","2025-09-12","2025-10-18","2025-11-15","2025-12-12"];
-  const regions = ["West","East","North","South"];
-  const channels = ["Organic","Direct","Referral","Partner"];
-  const rows = dates.map((date, index) => ({
-    Date: date,
-    Region: regions[index % regions.length],
-    Channel: channels[index % channels.length],
-    Revenue: 38000 + index * 4200 + (index % 3) * 5200,
-    Orders: 170 + index * 19,
-    Customers: 310 + index * 27,
-    Satisfaction: 78 + (index % 5) * 3
-  }));
-  const dataset = {
-    id: `demo_${userId}`,
-    userId,
-    name: "Regional Sales Intelligence",
-    category: "Structured",
-    originalName: "regional_sales_demo.csv",
-    type: "text/csv",
-    size: JSON.stringify(rows).length,
-    createdAt: new Date().toISOString(),
-    rows,
-    columns: Object.keys(rows[0])
-  };
-  await saveDataset(dataset);
-  return [dataset];
-}
-
 window.DataWeave = window.DataWeave || {};
-window.DataWeave.storage = { getAllForUser, saveDataset, updateDataset, deleteDataset, deleteForUsers, seedDemoDatasets };
+window.DataWeave.storage = { getAllForUser, saveDataset, updateDataset, deleteDataset, deleteForUsers };
