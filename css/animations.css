@@ -1,0 +1,10 @@
+@keyframes fadeUp { from { opacity:0; transform:translateY(16px) } to { opacity:1; transform:none } }
+@keyframes fadeScale { from { opacity:0; transform:scale(.96) } to { opacity:1; transform:scale(1) } }
+@keyframes float { 50% { transform:translateY(-12px) } }
+@keyframes orbit { to { transform:rotate(360deg) } }
+@keyframes pulse { 50% { box-shadow:0 0 0 8px rgba(108,92,231,0),0 0 28px var(--primary-glow) } }
+@keyframes slideIn { from { opacity:0; transform:translateX(18px) } to { opacity:1; transform:none } }
+@keyframes welcomeReveal { from { opacity:0 } to { opacity:1 } }
+.page-enter { animation:fadeUp .38s ease both }
+.auth-card { animation:fadeScale .5s ease both }
+.floating-card { animation:float 5s ease-in-out infinite }

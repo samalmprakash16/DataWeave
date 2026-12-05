@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DataWeave — AI-Powered Data Analytics &amp; Automated BI Platform</title>
+  <meta name="description" content="DataWeave is an AI-powered data analytics, CRM, and automated data cleaning and business intelligence platform.">
+  <meta name="keywords" content="data analytics, power bi alternative, automated data cleaning, csv excel pdf analyzer, business intelligence, DataWeave">
+  <link rel="canonical" href="https://dataweave.app/">
+  <meta property="og:title" content="DataWeave — AI-Powered Data Analytics">
+  <meta property="og:description" content="Upload, clean, join, visualize, and decide with your data.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://dataweave.app/">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"DataWeave","applicationCategory":"BusinessApplication","operatingSystem":"Web","description":"AI-powered browser data analytics platform"}</script>
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docx@9.1.1/build/index.js"></script>
+</head>
+<body>
+  <div id="auth-view" class="auth-view">
+    <div class="auth-stage">
+      <section class="auth-left" aria-label="Authentication">
+        <div class="auth-header">
+          <div class="brand"><span class="brand-mark">DW</span><strong>DataWeave</strong></div>
+          <button id="auth-theme-toggle" class="theme-switch" type="button" role="switch" aria-checked="true" aria-label="Switch to Daymode">
+            <span class="theme-switch-label">NIGHTMODE</span>
+            <span class="theme-switch-track" aria-hidden="true"><i></i></span>
+          </button>
+        </div>
+        <div id="auth-content"></div>
+        <div class="step-dots" aria-label="Authentication progress"><i class="active"></i><i></i><i></i></div>
+      </section>
+      <aside class="auth-right" aria-label="DataWeave product preview">
+        <div class="dot-grid"></div>
+        <div class="auth-showcase">
+          <div class="preview-visual">
+            <div class="dashboard-preview" aria-label="Analytics dashboard preview">
+              <div class="preview-sidebar">
+                <span class="preview-logo">DW</span>
+                <i class="selected"></i><i></i><i></i><i></i>
+                <span class="preview-sidebar-foot"></span>
+              </div>
+              <div class="preview-main">
+                <div class="preview-topbar"><b>Analytics overview</b><span>•••</span></div>
+                <div class="preview-kpis">
+                  <div><small>Total revenue</small><strong>$<span data-preview-counter data-target="82420" data-format="count">82,420</span></strong><em>↗ <span data-preview-counter data-target="12.8" data-format="decimal">12.8</span>%</em></div>
+                  <div><small>Active users</small><strong><span data-preview-counter data-target="8204" data-format="count">8,204</span></strong><em>↗ <span data-preview-counter data-target="8.3" data-format="decimal">8.3</span>%</em></div>
+                </div>
+                <div class="preview-charts">
+                  <div class="preview-chart line-panel">
+                    <small>Performance trend</small>
+                    <svg viewBox="0 0 220 92" role="img" aria-label="Rising performance line chart">
+                      <path class="chart-gridline" d="M0 20H220M0 46H220M0 72H220"></path>
+                      <path class="chart-area" d="M4 71 C26 64 30 55 50 61 S78 39 96 48 S120 34 140 42 S169 17 186 29 S205 10 218 14 V92 H4Z"></path>
+                      <path class="chart-line" d="M4 71 C26 64 30 55 50 61 S78 39 96 48 S120 34 140 42 S169 17 186 29 S205 10 218 14"></path>
+                    </svg>
+                  </div>
+                  <div class="preview-chart gauge-panel">
+                    <small>Data health</small>
+                    <div class="preview-gauge"><span data-preview-counter data-target="820" data-format="count">820</span></div>
+                    <small class="gauge-caption">Excellent</small>
+                  </div>
+                  <div class="preview-chart bars-panel">
+                    <small>Top channels</small>
+                    <div class="preview-bars"><i data-final-height="38"></i><i data-final-height="62"></i><i data-final-height="49"></i><i data-final-height="78"></i><i data-final-height="57"></i><i data-final-height="88"></i><i data-final-height="70"></i></div>
+                    <div class="preview-bar-labels"><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span></div>
+                  </div>
+                </div>
+              </div>
+              <span class="preview-callout callout-sync"><i></i>Data synced</span>
+              <span class="preview-callout callout-insight">✦ &nbsp;3 insights ready</span>
+            </div>
+          </div>
+          <div class="showcase-copy">
+            <p class="eyebrow">DATAWEAVE INTELLIGENCE</p>
+            <h1 id="rotating-headline">Turn raw data into clear decisions<br>across every dataset</h1>
+            <p>Clean, explore, and understand your data in one focused workspace.</p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div id="welcome-view" class="welcome-view" hidden>
+    <div class="welcome-orbit"></div>
+    <div class="welcome-inner">
+      <span class="welcome-logo">DW</span>
+      <p class="eyebrow">WORKSPACE READY</p>
+      <h1 id="welcome-name">Welcome to DataWeave</h1>
+      <div class="walkthrough">
+        <article><span>01</span><h3>Ingest anything</h3><p>CSV, Excel, PDF, DOCX, and demo data.</p></article>
+        <article><span>02</span><h3>Understand faster</h3><p>Automated cleaning and live BI dashboards.</p></article>
+        <article><span>03</span><h3>Decide confidently</h3><p>Persona-aware recommendations and reports.</p></article>
+      </div>
+      <button id="enter-workspace" class="btn primary">Enter workspace</button>
+    </div>
+  </div>
+
+  <div id="app-shell" class="app-shell" hidden>
+    <aside id="sidebar" class="sidebar">
+      <div class="brand sidebar-brand"><span class="brand-mark">DW</span><strong>DataWeave</strong></div>
+      <nav id="main-nav" aria-label="Main navigation">
+        <p>MAIN MENU</p>
+        <button class="nav-item active" data-page="dashboard"><span>▦</span>Dashboard</button>
+        <button class="nav-item" data-page="vault"><span>◈</span>Data Storage Room</button>
+        <button class="nav-item" data-page="etl"><span>⌘</span>Clean &amp; Join Studio</button>
+        <button class="nav-item" data-page="copilot"><span>✦</span>AI Decision Co-Pilot</button>
+        <button class="nav-item" data-page="crm"><span>◎</span>CRM &amp; Traffic</button>
+        <button class="nav-item" data-page="exports"><span>⇧</span>Exports &amp; Reports</button>
+        <button class="nav-item" data-page="settings"><span>⚙</span>Settings</button>
+      </nav>
+      <div class="sidebar-sources">
+        <p>SOURCES &amp; FORMATS</p>
+        <button class="source-item" type="button" data-upload-accept=".csv,.xlsx,.xls"><span class="source-icon">XL</span>Excel / CSV</button>
+        <button class="source-item" type="button" data-upload-accept=".pdf,.docx"><span class="source-icon">PDF</span>PDF / Docs</button>
+        <button class="source-item" type="button" data-upload-accept=".pdf,.docx"><span class="source-icon">↗</span>Raw / Unstructured</button>
+      </div>
+      <input id="sidebar-upload-input" type="file" accept=".csv,.xlsx,.xls,.pdf,.docx" multiple hidden>
+      <div class="upgrade-card">
+        <div class="upgrade-kicker"><span aria-hidden="true">♛</span><small>UPGRADE PLAN</small></div>
+        <strong>Unlock more insights</strong>
+        <p>Get more room to explore your data.</p>
+        <button id="upgrade-plan" type="button">View plans <span aria-hidden="true">→</span></button>
+      </div>
+      <button id="logout-button" class="nav-item logout"><span>↪</span>Logout</button>
+    </aside>
+    <section class="workspace">
+      <header class="topbar">
+        <button id="mobile-menu" class="icon-button mobile-menu" aria-label="Toggle menu">☰</button>
+        <label class="global-search"><span>⌕</span><input id="global-search" type="search" placeholder="Search workspace"></label>
+        <div class="header-actions">
+          <button id="theme-toggle" class="theme-switch" type="button" role="switch" aria-checked="true" aria-label="Switch to Daymode">
+            <span class="theme-switch-label">NIGHTMODE</span>
+            <span class="theme-switch-track" aria-hidden="true"><i></i></span>
+          </button>
+          <button id="notifications-button" class="icon-button notification-button" title="Notifications" aria-label="Notifications">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+            <i id="notification-badge" aria-hidden="true"></i>
+          </button>
+          <button id="messages-button" class="icon-button" title="Messages" aria-label="Messages">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6a7.5 7.5 0 1 1 17-3.5Z"/><path d="M8 11h8M8 14h5"/></svg>
+          </button>
+          <button class="profile-pill" id="profile-pill"><span class="avatar">U</span><span><strong id="header-name">User</strong><small id="header-email">email</small></span></button>
+        </div>
+      </header>
+      <main id="main-content" tabindex="-1"></main>
+    </section>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/auth.js"></script>
+  <script defer src="js/ingestion.js"></script>
+  <script defer src="js/etl.js"></script>
+  <script defer src="js/charts.js"></script>
+  <script defer src="js/copilot.js"></script>
+  <script defer src="js/crm.js"></script>
+  <script defer src="js/exporter.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
