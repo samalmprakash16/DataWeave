@@ -28,7 +28,7 @@ Deploy the repository root as a static site. `vercel.json` selects Vercel's **Ot
 - IndexedDB browser storage vault
 - Dataset profiling, quality audits, automatic cleaning, keyword filtering, before/after comparison, and multi-dataset joins
 - Data-derived KPI cards, categorical distribution, column breakdown, and numeric summaries
-- AI Decision Co-Pilot chat is visible while locked until a dataset is uploaded; rule-based insights and optional OpenAI API chat use the active dataset
+- AI Decision Co-Pilot classifies uploaded datasets and generates local decision policies and findings without chat or external AI API requests
 - Exports & Reports workflow for cleaned, joined, or folder-saved datasets in CSV, XLSX, PDF, DOCX, and XML, with account-scoped recent export history
 - Dark and light themes
 

@@ -19,29 +19,9 @@ function hasUploadedDataset(){
 }
 window.hasUploadedDataset=hasUploadedDataset;
 function refreshAiDecisionRoomLock(){
-  const locked=!hasUploadedDataset();
-  const banner=document.getElementById("ai-upload-banner");
-  const badge=document.getElementById("ai-lock-badge");
-  const input=document.getElementById("copilot-question");
-  const sendButton=document.getElementById("copilot-send");
-  if(!badge||!input||!sendButton)return !locked;
-  if(banner)banner.hidden=!locked;
-  badge.textContent=locked?"Locked":"Ready";
-  badge.classList.toggle("is-locked",locked);
-  badge.classList.toggle("is-ready",!locked);
-  input.disabled=locked;
-  input.placeholder=locked?"Upload a dataset on Dashboard to unlock prompts":"Ask a question about this data";
-  sendButton.disabled=locked;
-  document.querySelectorAll("[data-ai-prompt]").forEach(button=>{button.disabled=locked;});
-  const dataset=state.activeDataset||state.datasets.find(item=>item.userId===app.auth.getSession()?.id);
-  const recommendations=document.getElementById("copilot-recommendations");
-  const session=app.auth.getSession();
-  if(recommendations){
-    recommendations.innerHTML=dataset
-      ?app.copilot.analyze(dataset.rows||[],session?.persona).recommendations.map((text,index)=>`<article class="recommendation"><i>${index+1}</i><span>${escapeHTML(text)}</span></article>`).join("")
-      :`<p class="muted-copy">Upload a dataset to generate recommendations.</p>`;
-  }
-  return !locked;
+  const ready=hasUploadedDataset();
+  if(state.page==="copilot")renderCopilot(document.getElementById("main-content"));
+  return ready;
 }
 window.refreshAiDecisionRoomLock=refreshAiDecisionRoomLock;
 
@@ -699,51 +679,51 @@ function renderETL(main){
 }
 
 function renderCopilot(main) {
-  if(!state.activeDataset&&state.datasets.length)state.activeDataset=state.datasets[0];
-  const dataset=state.activeDataset||null;
-  const locked=!hasUploadedDataset();
   const session=app.auth.getSession();
-  main.innerHTML=pageHead("AI Decision Co-Pilot","Persona-aware insights based on your active dataset")+`
-    <div class="ai-upload-banner" id="ai-upload-banner" ${locked?"":"hidden"}>
-      <div><strong>First upload your dataset on Dashboard</strong><span>Your chat room will unlock as soon as your data is ready.</span></div>
-      <button class="btn primary" id="ai-go-dashboard" type="button">Go to Dashboard</button>
-    </div>
-    <div class="chat-layout">
-      <section class="card chat-box">
-        <div class="card-head"><h3>Interactive data chat</h3><div class="ai-chat-header-actions"><button class="btn" id="copilot-key" type="button">API key</button><span class="ai-lock-badge ${locked?"is-locked":"is-ready"}" id="ai-lock-badge">${locked?"Locked":"Ready"}</span></div></div>
-        <div class="quick-prompts" role="group" aria-label="Quick prompts">
-          <button type="button" data-ai-prompt="Summarize this dataset" ${locked?"disabled":""}>Summarize data</button>
-          <button type="button" data-ai-prompt="What trends should I review?" ${locked?"disabled":""}>Find trends</button>
-          <button type="button" data-ai-prompt="What are the data quality risks?" ${locked?"disabled":""}>Data quality risks</button>
-          <button type="button" data-ai-prompt="Suggest next actions from this data" ${locked?"disabled":""}>Suggest actions</button>
+  const dataset=state.datasets.find(item=>item.id===state.activeDataset?.id&&item.userId===session?.id)
+    ||state.datasets.find(item=>item.userId===session?.id)
+    ||null;
+  const locked=!hasUploadedDataset()||!dataset;
+  if(locked){
+    main.innerHTML=pageHead("AI Decision Co-Pilot","Local, rule-based decisions from your dataset")+`
+      <section class="copilot-empty-state">
+        <span class="copilot-empty-icon" aria-hidden="true">✦</span>
+        <p class="copilot-eyebrow">DECISION WORKSPACE LOCKED</p>
+        <h2>First upload your dataset on Dashboard</h2>
+        <p>Once a dataset is available, this view will classify its data and generate local decision policies and recommendations. No chat or external API is used.</p>
+        <button class="btn primary" id="ai-go-dashboard" type="button">Go to Dashboard</button>
+      </section>`;
+    document.getElementById("ai-go-dashboard").onclick=()=>renderPage("dashboard");
+    return;
+  }
+  state.activeDataset=dataset;
+  const brief=app.copilot.buildDecisionBrief(dataset.rows||[],dataset.columns||[]);
+  main.innerHTML=pageHead("AI Decision Co-Pilot","Local, rule-based decisions from your dataset")+`
+    <section class="decision-workspace">
+      <header class="decision-overview">
+        <div class="decision-overview-copy">
+          <span class="copilot-eyebrow">LOCAL DATA CLASSIFICATION</span>
+          <h2>${escapeHTML(brief.classification.label)}</h2>
+          <p>${escapeHTML(dataset.name||"Active dataset")} · ${escapeHTML(brief.summary)}</p>
         </div>
-        <div class="messages" id="copilot-messages"><div class="message">${locked?"Your chat room is ready when you upload a dataset.":"Ask me about trends, risks, revenue, or next actions."}</div></div>
-        <div class="chat-input"><input id="copilot-question" placeholder="${locked?"Upload a dataset on Dashboard to unlock prompts":"Ask a question about this data"}" ${locked?"disabled":""}><button class="btn primary" id="copilot-send" type="button" ${locked?"disabled":""}>Send</button></div>
-      </section>
-      <aside><h3>Prioritized recommendations</h3><div class="recommendations" id="copilot-recommendations">${dataset?app.copilot.analyze(dataset.rows||[],session.persona).recommendations.map((text,index)=>`<article class="recommendation"><i>${index+1}</i><span>${escapeHTML(text)}</span></article>`).join(""):`<p class="muted-copy">Upload a dataset to generate recommendations.</p>`}</div></aside>
-    </div>`;
-  document.getElementById("ai-go-dashboard").onclick=()=>renderPage("dashboard");
-  document.getElementById("copilot-key").onclick=()=>openModal("Optional LLM API","Your key is stored only in this browser.","<button class=\"btn\" data-close>Cancel</button><button class=\"btn primary\" id=\"save-api-key\">Save key</button><div class=\"field\" style=\"grid-column:1/-1;margin-top:12px\"><label>OpenAI API key</label><input id=\"api-key-input\" type=\"password\" value=\""+escapeHTML(localStorage.getItem("dataweave_api_key")||"")+"\"</div>");
-  const send=async()=>{
-    if(!hasUploadedDataset())return;
-    const activeDataset=state.activeDataset||state.datasets.find(item=>item.userId===session.id);
-    if(!activeDataset)return;
-    const input=document.getElementById("copilot-question"),question=input.value.trim();if(!question)return;
-    const messages=document.getElementById("copilot-messages");
-    messages.insertAdjacentHTML("beforeend",`<div class="message user">${escapeHTML(question)}</div>`);
-    input.value="";
-    const answer=await app.copilot.ask(question,activeDataset.rows||[],session.persona);
-    messages.insertAdjacentHTML("beforeend",`<div class="message">${escapeHTML(answer)}</div>`);
-    messages.scrollTop=messages.scrollHeight;
-  };
-  document.getElementById("copilot-send").onclick=send;
-  document.getElementById("copilot-question").onkeydown=e=>{if(e.key==="Enter")send();};
-  document.querySelectorAll("[data-ai-prompt]").forEach(button=>button.onclick=()=>{
-    if(button.disabled||!hasUploadedDataset())return;
-    document.getElementById("copilot-question").value=button.dataset.aiPrompt;
-    send();
-  });
-  window.refreshAiDecisionRoomLock();
+        <div class="decision-metrics">
+          <article><span>Rows</span><strong>${brief.profile.rowCount.toLocaleString()}</strong></article>
+          <article><span>Columns</span><strong>${brief.profile.columnCount.toLocaleString()}</strong></article>
+          <article><span>Missing cells</span><strong>${brief.profile.missingCells.toLocaleString()}</strong></article>
+          <article><span>Numeric / text fields</span><strong>${brief.profile.numericFields.length} / ${brief.profile.textColumns.length}</strong></article>
+        </div>
+      </header>
+      <div class="decision-panels">
+        <section class="decision-panel" aria-labelledby="decision-policies-title">
+          <header class="decision-panel-heading"><div><span class="copilot-eyebrow">RULE ENGINE</span><h2 id="decision-policies-title">Active Decision Policies</h2><p>Pre-defined safeguards tailored to this dataset and its data quality.</p></div><span class="decision-panel-count">${brief.policies.length} ACTIVE</span></header>
+          <div class="decision-policy-list">${brief.policies.map((policy,index)=>`<article class="decision-policy-card"><span class="decision-policy-index">POLICY ${String(index+1).padStart(2,"0")}</span><span class="decision-active-tag"><i></i>ACTIVE</span><h3>${escapeHTML(policy.title)}</h3><p>${escapeHTML(policy.description)}</p></article>`).join("")}</div>
+        </section>
+        <section class="decision-panel" aria-labelledby="generated-decisions-title">
+          <header class="decision-panel-heading"><div><span class="copilot-eyebrow">COMPUTED LOCALLY</span><h2 id="generated-decisions-title">Generated Decisions</h2><p>Actionable findings calculated from the current dataset.</p></div><span class="decision-local-tag">NO API</span></header>
+          <div class="generated-decision-list">${brief.decisions.map((decision,index)=>`<article class="generated-decision-card"><div class="generated-decision-topline"><span class="decision-priority ${escapeHTML(decision.priority.toLowerCase())}">${escapeHTML(decision.priority)}</span><span>DECISION ${String(index+1).padStart(2,"0")}</span></div><h3>${escapeHTML(decision.title)}</h3><p>${escapeHTML(decision.detail)}</p></article>`).join("")}</div>
+        </section>
+      </div>
+    </section>`;
 }
 
 function exportHistoryKey(userId){return `dataweave_recent_exports_${userId}`;}
@@ -839,7 +819,7 @@ function renderSettings(main) {
       <div class="field"><label>Workspace name</label><input value="DataWeave Personal Workspace"></div>
       <div class="field" style="margin-top:14px"><label>Theme</label><select id="settings-theme"><option value="dark">Dark Futuristic</option><option value="light">Light SaaS</option></select></div>
       <div class="field" style="margin-top:14px"><label>Registered persona</label><input value="${escapeHTML(session.persona)}" readonly></div>
-      <div class="field" style="margin-top:14px"><label>OpenAI API key</label><input id="settings-key" type="password" placeholder="Optional"></div>
+      <p class="muted-copy settings-local-note">Decision policies and recommendations are computed in this browser. No external AI API requests are made.</p>
       <button class="btn primary" id="save-settings" style="margin-top:16px">Save preferences</button>
     </div>
     <section class="account-manager card" aria-labelledby="account-manager-title">
@@ -863,7 +843,6 @@ function renderSettings(main) {
   };
   document.getElementById("save-settings").onclick=()=>{
     setTheme(document.getElementById("settings-theme").value);
-    const key=document.getElementById("settings-key").value.trim();if(key)localStorage.setItem("dataweave_api_key",key);
     toast("Preferences saved.");
   };
 }
@@ -928,8 +907,6 @@ function openAccountRemovalApproval(userIds) {
 function openModal(title,body,actions) {
   document.getElementById("modal-root").innerHTML=`<div class="modal-backdrop"><div class="modal"><div class="modal-head"><h2>${escapeHTML(title)}</h2><button class="icon-button" data-close>×</button></div><div style="margin-top:16px">${body}</div><div class="modal-actions">${actions}</div></div></div>`;
   document.querySelectorAll("[data-close]").forEach(button=>button.onclick=closeModal);
-  const saveKey=document.getElementById("save-api-key");
-  if(saveKey)saveKey.onclick=()=>{const key=document.getElementById("api-key-input").value.trim();if(key)localStorage.setItem("dataweave_api_key",key);else localStorage.removeItem("dataweave_api_key");closeModal();toast("API key preferences saved.");};
 }
 function closeModal(){document.getElementById("modal-root").innerHTML="";}
 
